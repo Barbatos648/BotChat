@@ -1,0 +1,113 @@
+"""应用工厂。
+
+启动顺序（lifespan）：
+1. 数据库引擎 → 2. Redis（失败降级）→ 3. Principal provider 注册 → 4. 任务队列；
+关闭时逆序释放，保证连接不泄漏。
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import structlog
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app import models as _models  # noqa: F401  确保所有 ORM 模型注册到 Base.metadata
+from app.api.router import api_router, root_router
+from app.api.ws import router as ws_router
+from app.core.config import Settings, get_settings
+from app.core.db import Base, dispose_engine, get_engine, init_engine
+from app.core.errors import install_exception_handlers
+from app.core.events import get_event_bus
+from app.core.logging import RequestContextMiddleware, configure_logging
+from app.core.principals import get_principal_registry, reset_principal_registry
+from app.core.redis import close_redis, init_redis
+from app.core.tasking import InlineTaskQueue
+from app.modules.realtime.manager import get_connection_manager
+from app.modules.users.principal import UserPrincipalProvider
+
+logger = structlog.get_logger(__name__)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """创建 FastAPI 应用（测试中可传入独立 Settings）。"""
+    app_settings = settings or get_settings()
+    configure_logging(app_settings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        await init_engine(app_settings)
+        if app_settings.auto_create_tables:
+            # 仅开发便捷路径（SQLite 零依赖体验）；生产用 Alembic，见 docs/data-model.md §6
+            engine = get_engine()
+            async with engine.begin() as connection:
+                await connection.run_sync(Base.metadata.create_all)
+            logger.warning(
+                "auto_create_tables_enabled",
+                hint="仅限开发环境；生产请使用 Alembic 迁移",
+            )
+        await init_redis(app_settings)
+
+        reset_principal_registry()
+        get_principal_registry().register(UserPrincipalProvider())
+
+        task_queue = InlineTaskQueue()
+        await task_queue.start()
+        app.state.task_queue = task_queue
+        app.state.connection_manager = get_connection_manager()
+        app.state.event_bus = get_event_bus()
+
+        logger.info(
+            "app_started",
+            environment=app_settings.environment,
+            version=app_settings.app_version,
+        )
+        try:
+            yield
+        finally:
+            await task_queue.stop()
+            await close_redis()
+            await dispose_engine()
+            logger.info("app_stopped")
+
+    app = FastAPI(
+        title=f"{app_settings.app_name} API",
+        version=app_settings.app_version,
+        description="BotChat 服务端：IM 底座 + Bot/AI 扩展",
+        debug=app_settings.debug,
+        docs_url=f"{app_settings.api_prefix}/docs",
+        redoc_url=None,
+        openapi_url=f"{app_settings.api_prefix}/openapi.json",
+        lifespan=lifespan,
+    )
+    app.state.settings = app_settings
+
+    app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=app_settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
+    )
+    install_exception_handlers(app)
+
+    app.include_router(root_router)
+    app.include_router(api_router, prefix=app_settings.api_prefix)
+    app.include_router(ws_router)
+
+    return app
+
+
+def get_app() -> FastAPI:
+    """uvicorn 入口：`uvicorn app.main:app`；测试/脚本可用 create_app 覆盖配置。"""
+    return create_app()
+
+
+app = create_app()
+
+
+__all__: list[str] = ["app", "create_app", "get_app"]

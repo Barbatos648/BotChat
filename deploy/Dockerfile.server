@@ -1,0 +1,41 @@
+# BotChat 服务端生产镜像（多阶段/最小依赖）
+#
+# 构建（仓库根目录执行）：
+#   docker build -f deploy/Dockerfile.server -t botchat-server:0.1.0 .
+# 运行：
+#   docker run --rm -p 8000:8000 \
+#     -e DATABASE_URL=postgresql+asyncpg://user:pass@host:5432/botchat \
+#     -e JWT_SECRET=<32+ 位随机串> \
+#     botchat-server:0.1.0
+# 首次连新库执行迁移：
+#   docker run --rm -e DATABASE_URL=... botchat-server:0.1.0 alembic upgrade head
+
+FROM python:3.13-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1
+
+# uv 版本与本地/CI 保持一致（apps/server/pyproject.toml 的锁文件由 uv 管理）
+RUN pip install --no-cache-dir "uv==0.12.12"
+
+WORKDIR /app
+
+# 先装依赖（利用镜像层缓存）
+COPY apps/server/pyproject.toml apps/server/uv.lock ./
+RUN uv sync --frozen --no-dev
+
+# 再拷贝源码与迁移
+COPY apps/server/app ./app
+COPY apps/server/alembic ./alembic
+COPY apps/server/alembic.ini ./
+
+ENV PATH="/app/.venv/bin:$PATH"
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status == 200 else 1)"
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

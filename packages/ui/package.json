@@ -1,0 +1,20 @@
+{
+  "name": "@botchat/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "无业务的设计系统组件",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "typescript": "^5.9.3"
+  }
+}

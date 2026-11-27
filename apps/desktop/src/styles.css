@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: dark;
+  font-family:
+    'Inter', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: #070b14;
+  color: #e2e8f0;
+  overflow: hidden;
+}
+
+/* 细滚动条（桌面端） */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}

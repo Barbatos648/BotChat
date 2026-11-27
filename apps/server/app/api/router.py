@@ -1,0 +1,22 @@
+"""HTTP 路由聚合。
+
+- root_router：基础设施探针（/healthz），不带版本前缀；
+- api_router：业务接口（/api/v1/*），由各业务模块的 router 组合而来。
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from app.api.health import router as health_router
+from app.modules.identity.router import router as identity_router
+from app.modules.users.router import router as users_router
+
+root_router = APIRouter()
+root_router.include_router(health_router)
+
+api_router = APIRouter()
+api_router.include_router(identity_router)
+api_router.include_router(users_router)
+
+__all__ = ["api_router", "root_router"]

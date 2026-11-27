@@ -1,0 +1,66 @@
+"""pytest 共享夹具。
+
+测试数据库使用 SQLite 内存库（模型已做跨方言处理），因此本地无需 Docker 即可跑
+完整认证链路；PG 专属部分（迁移、JSONB、部分索引）由 CI 的 postgres service 覆盖。
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from typing import Any
+
+import pytest
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+
+from app.core.config import Settings
+from app.core.db import get_engine
+from app.main import create_app
+from app.models import Base
+
+API_PREFIX = "/api/v1"
+
+
+@pytest.fixture
+def test_settings() -> Settings:
+    return Settings(
+        _env_file=None,
+        environment="test",
+        log_json=False,
+        database_url="sqlite+aiosqlite:///:memory:",
+        redis_url=None,
+        jwt_secret="test-secret-0123456789-0123456789-abcdef",
+        single_device_login=True,
+        access_token_ttl_minutes=15,
+    )
+
+
+@pytest_asyncio.fixture
+async def app(test_settings: Settings) -> AsyncIterator[Any]:
+    application = create_app(test_settings)
+    async with application.router.lifespan_context(application):
+        engine = get_engine()
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        yield application
+
+
+@pytest_asyncio.fixture
+async def client(app: Any) -> AsyncIterator[AsyncClient]:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as http_client:
+        yield http_client
+
+
+@pytest_asyncio.fixture
+async def registered_user(client: AsyncClient) -> dict[str, Any]:
+    """注册一个用户并返回 {user, tokens, headers}。"""
+    response = await client.post(
+        f"{API_PREFIX}/auth/register",
+        json={"username": "alice", "password": "password123"},
+    )
+    assert response.status_code == 201, response.text
+    payload: dict[str, Any] = response.json()
+    access_token = payload["tokens"]["access_token"]
+    payload["headers"] = {"Authorization": f"Bearer {access_token}"}
+    return payload

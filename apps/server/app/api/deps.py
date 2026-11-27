@@ -1,0 +1,63 @@
+"""HTTP 鉴权依赖（边缘层）：从 Bearer token 解析当前用户与登录会话。
+
+放在 api/ 而不是 core/，避免基础设施层反向依赖业务模块。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Annotated
+
+from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings, get_settings
+from app.core.db import get_session
+from app.core.errors import UnauthorizedError
+from app.core.security import AccessTokenClaims, TokenError, TokenExpiredError, decode_access_token
+from app.modules.identity import IdentityService
+from app.modules.users import User, UserService
+
+_bearer_scheme = HTTPBearer(auto_error=False, description="Bearer <access_token>")
+
+
+@dataclass(frozen=True, slots=True)
+class AuthContext:
+    """一次已认证请求的上下文。"""
+
+    user: User
+    claims: AccessTokenClaims
+
+
+async def get_auth_context(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AuthContext:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise UnauthorizedError("缺少访问令牌")
+    try:
+        claims = decode_access_token(settings, credentials.credentials)
+    except TokenExpiredError as exc:
+        raise UnauthorizedError("访问令牌已过期", token_expired=True) from exc
+    except TokenError as exc:
+        raise UnauthorizedError("访问令牌无效") from exc
+
+    # 第二道校验：登录会话可能已被登出/被新登录踢下线
+    await IdentityService(session, settings).ensure_active_session(claims.session_id)
+
+    user = await UserService(session).find_by_id(claims.user_id)
+    if user is None or user.status != "active":
+        raise UnauthorizedError("用户不存在或已被禁用")
+    return AuthContext(user=user, claims=claims)
+
+
+AuthContextDep = Annotated[AuthContext, Depends(get_auth_context)]
+
+
+async def get_current_user(auth: AuthContextDep) -> User:
+    return auth.user
+
+
+CurrentUserDep = Annotated[User, Depends(get_current_user)]

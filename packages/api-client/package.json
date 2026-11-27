@@ -1,0 +1,19 @@
+{
+  "name": "@botchat/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "REST API 客户端（类型由 contracts/openapi.json 生成）",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@botchat/shared": "workspace:*"
+  }
+}

@@ -1,0 +1,212 @@
+# BotChat
+
+> 模块化、可扩展的桌面聊天软件：**IM 底座 + Bot/AI 扩展**。
+> 同一套会话/消息模型承载「人 ↔ 人」与「人 ↔ Bot」对话；Bot 是会话中的一种主体（Principal），不是外挂功能。
+
+BotChat 是一个桌面端聊天应用：账号与会话、消息收发、实时长连接与离线同步构成 IM 底座；
+Bot/AI 以「会话成员」的身份接入，支持流式回复与后续的工具调用扩展。工程上采用模块化单体 + 契约先行的 Monorepo 结构，便于维护与后续拆分。
+
+---
+
+## 当前状态
+
+**M0 工程底座已完成**：Monorepo、认证链路、数据模型与迁移、实时通信契约、契约生成流水线、桌面端骨架、安装器与签名流水线、CI 均已落地并有自动化验证。
+下一阶段为 **M1：会话与消息实时收发**。
+
+| 已完成（M0） | 规划中 |
+| --- | --- |
+| Monorepo 工程底座（pnpm workspace + uv + CI） | M1：会话 / 消息 / 实时事件 / 离线同步 / 桌面聊天界面 |
+| 服务端 core（配置、日志、DB、Redis 降级、事件总线、任务队列、存储抽象） | M2：Bot 管理、OpenAI 兼容 Provider、流式回复、运行记录 |
+| 认证：注册、登录、JWT、refresh 轮换、单端登录、登出 | M3：群聊、附件、通知、限流、审计、自动更新 |
+| 用户资料与 Principal 主体抽象 | M4：RAG 知识库、工具调用/MCP、多端复用 |
+| users / credentials / auth_sessions / conversations / conversation_members / messages + Alembic 迁移 | |
+| WebSocket v1 事件契约（20 个事件）、鉴权与心跳网关、单实例保护、启动失败日志 | |
+| 契约流水线：OpenAPI + WS Schema → TypeScript 类型，CI 防漂移 | |
+| 桌面端：Tauri 2 + React 19 + TypeScript + Tailwind；登录/注册、聊天占位页、平台适配层、WS 客户端内核 | |
+| 安装与分发：NSIS 安装包（当前用户安装、免管理员）、WebView2 自动安装、代码签名流水线 | |
+
+---
+
+## 核心设计
+
+1. **模块化单体**：部署简单，模块边界严格（垂直切片 + service/领域事件通信 + CI 边界检查），需要时可按边界拆分。
+2. **契约先行**：服务端 Pydantic 模型是唯一事实源，导出 OpenAPI 与 WS JSON Schema，自动生成前端 TypeScript 类型；CI 校验生成物零漂移。
+3. **统一主体（Principal）**：会话成员与消息发送者统一为 `user | bot | system`，因此新增 Bot/AI 能力不需要改动消息主链路。
+4. **会话内 `seq`**：消息排序、增量同步、已读与幂等全部基于会话内单调序号，简单可靠。
+5. **流式回复不落库**：AI token 走临时草稿通道，定稿时一次性入库并分配 `seq`；断流或取消不丢内容。
+6. **客户端平台无关内核**：同步与连接逻辑沉入 `packages/client-core`，可单测、可复用到 Web 端；原生能力经平台适配层隔离。
+
+详细设计与取舍见 [docs/architecture.md](docs/architecture.md)。
+
+---
+
+## 技术栈
+
+| 层 | 选型 |
+| --- | --- |
+| 桌面客户端 | Tauri 2 + React 19 + TypeScript + Vite + Tailwind CSS |
+| 客户端工程 | pnpm workspaces（hoisted 链接布局） |
+| 服务端 | Python 3.13 + FastAPI + Pydantic v2 + SQLAlchemy 2（async）+ Alembic |
+| 数据库 | PostgreSQL 16+（开发体验可用 SQLite） |
+| 缓存 / 总线 | Redis 7+（不可用时自动降级） |
+| 实时通信 | 原生 WebSocket + 自定义事件协议 v1 |
+| 契约生成 | openapi-typescript（REST）+ JSON Schema → TypeScript（WS） |
+| AI 接入（M2） | OpenAI 兼容协议（DeepSeek/Qwen/OpenAI/vLLM 等），本地 Ollama 兜底 |
+| CI | GitHub Actions：服务端 / 前端 / 契约 / Windows 桌面构建 |
+
+选型理由见 [ADR-0001](docs/adr/0001-tech-stack.md)、[ADR-0002](docs/adr/0002-modular-monolith-contract-first.md)、[ADR-0003](docs/adr/0003-desktop-shell-tauri.md)。
+
+---
+
+## 仓库结构
+
+```text
+BotChat/
+├── apps/
+│   ├── desktop/                 # 桌面客户端（Tauri 2 + React）
+│   │   ├── src/                 #   React：app / pages / features / shared
+│   │   └── src-tauri/           #   Rust 壳层、Tauri 配置、安装器钩子、图标
+│   └── server/                  # 服务端（FastAPI，模块化单体）
+│       ├── app/                 #   core / api / modules / scripts / main.py
+│       ├── alembic/             #   数据库迁移
+│       └── tests/               #   unit / integration / architecture
+├── packages/                    # 前端共享包（pnpm workspace）
+│   ├── shared/                  #   常量、错误模型、纯函数
+│   ├── api-client/              #   REST 客户端 + 生成的 OpenAPI 类型
+│   ├── ws-protocol/             #   WS 信封校验 + 生成的事件类型
+│   ├── client-core/             #   平台无关 WS 状态机 / 重连 / 同步内核
+│   └── ui/                      #   无业务设计系统组件
+├── contracts/                   # 跨端契约（生成物，提交入库）
+├── deploy/                      # Docker Compose、服务端镜像、生产编排
+├── docs/                        # 架构 / 协议 / 数据模型 / 构建 / 协作 / ADR
+├── scripts/                     # 契约生成、图标、构建、签名、修复脚本
+└── .github/workflows/           # CI 与发布流水线
+```
+
+模块边界由 `apps/server/tests/architecture/test_module_boundaries.py` 检查：禁止跨模块直接依赖内部实现，禁止基础设施层反向依赖业务模块。
+
+---
+
+## 快速开始
+
+### 环境要求
+
+| 工具 | 要求 |
+| --- | --- |
+| Node.js | ≥ 22（建议 24 LTS） |
+| pnpm | 10.x |
+| Python | 3.13（uv 管理） |
+| Rust | stable（MSVC 工具链，桌面端编译需要） |
+| VS C++ 生成工具 + Windows SDK | Tauri Windows 构建必需 |
+| WebView2 Runtime | Windows 10/11 通常内置，安装包会自动引导安装 |
+| Docker Desktop（可选） | 本地启动 PostgreSQL / Redis |
+
+### 1. 安装依赖
+
+```powershell
+corepack enable
+uv python install 3.13
+pnpm install
+uv sync --directory apps/server
+```
+
+### 2. 启动服务端
+
+**A. SQLite 零依赖模式（最快，无需 Docker）**
+
+```powershell
+pnpm dev:server:sqlite
+```
+
+- 服务地址：http://127.0.0.1:8000
+- 健康检查：http://127.0.0.1:8000/healthz
+- API 文档：http://127.0.0.1:8000/api/v1/docs
+
+**B. PostgreSQL + Redis 模式（接近生产）**
+
+```powershell
+pnpm dev:infra                 # 先启动 Docker Desktop
+Copy-Item apps/server/.env.example apps/server/.env
+pnpm db:migrate
+pnpm dev:server
+```
+
+### 3. 启动桌面端
+
+```powershell
+pnpm dev:desktop               # Tauri 开发窗口（首次会编译 Rust）
+# 或仅前端（浏览器）：pnpm --filter @botchat/desktop dev
+```
+
+### 4. 构建安装包
+
+```powershell
+# 未签名安装包
+pnpm build:desktop
+# 已签名安装包（先 pnpm sign:dev-cert 生成本地开发证书）
+powershell -ExecutionPolicy Bypass -File scripts/build-desktop.ps1 -Sign -CertThumbprint <SHA1指纹>
+```
+
+产物位于 `apps/desktop/src-tauri/target/release/bundle/`（NSIS `*.exe` / MSI `*.msi`）。
+安装器已内置前置处理：WebView2 缺失时自动安装、安装/卸载前关闭运行中的旧实例、当前用户安装（免管理员）、中文界面。
+完整构建、签名与发布说明见 [docs/BUILD.md](docs/BUILD.md)。
+
+### 5. 质量检查
+
+```powershell
+pnpm verify                    # lint + typecheck + test + 契约零漂移
+node scripts/smoke.mjs         # 服务端启动后的端到端冒烟（注册/登录/WS/登出）
+```
+
+---
+
+## 契约与代码生成
+
+```
+服务端 Pydantic 模型（唯一事实源）
+  ├─ scripts/export_contracts.py → contracts/openapi.json
+  │                                  → packages/api-client/src/generated/schema.ts
+  └───────────────────────────────→ contracts/ws-events.v1.json
+                                     → packages/ws-protocol/src/generated.ts
+```
+
+协议变更流程：修改服务端 `schemas.py` → `pnpm contracts` → 一并提交生成物。CI 的 `contracts` job 会重新生成并逐字节比对，漂移即失败。详见 [docs/collaboration.md](docs/collaboration.md)。
+
+---
+
+## 文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [架构设计](docs/architecture.md) | 总体架构、技术选型、模块边界、消息链路、扩展点、部署演进、当前实现状态 |
+| [实时通信协议](docs/protocol.md) | REST/WS 协议、事件信封、`seq` 与幂等、流式回复、离线同步、错误码 |
+| [数据模型](docs/data-model.md) | ER 模型、表结构、序号不变量、迁移规范、数据量预案 |
+| [构建与发布](docs/BUILD.md) | 环境要求、本地构建、代码签名、安装前置、CI 发布、故障排查 |
+| [协作规范](docs/collaboration.md) | 角色与目录所有权、分支/PR/CI、契约变更流程、里程碑与任务拆分 |
+| [架构决策记录](docs/adr/) | 技术栈、模块化单体、桌面壳、包管理链接策略 |
+
+---
+
+## 路线图
+
+| 阶段 | 内容 | 状态 |
+| --- | --- | --- |
+| M0 | 工程底座、认证链路、数据模型、契约流水线、桌面骨架、安装与签名、CI | ✅ 已完成 |
+| M1 | 单聊会话、消息收发（WS）、`seq`/幂等、离线补拉、已读、桌面聊天界面 | 下一阶段 |
+| M2 | Bot 管理与会话绑定、OpenAI 兼容 Provider、流式回复、运行记录 | 计划 |
+| M3 | 群聊、附件、通知、限流、审计、自动更新 | 计划 |
+| M4 | RAG 知识库、工具调用/MCP、多 Bot 编排、Web/移动端复用 | 长期 |
+
+---
+
+## 参与贡献
+
+- 提交规范、分支策略、PR 与 CI 门禁见 [docs/collaboration.md](docs/collaboration.md)；
+- 架构相关决策请先提出 Issue 或补充 ADR；
+- 契约、数据库迁移属于高冲突区，修改前请先阅读协作规范。
+
+---
+
+## 许可证
+
+暂未选定开源协议。在补充 LICENSE 前，仓库内容默认为「保留所有权利」；如需引用或使用请联系维护者。

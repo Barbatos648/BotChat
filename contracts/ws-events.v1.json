@@ -1,0 +1,1964 @@
+{
+  "$defs": {
+    "AICancelClientEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/AICancelData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "ai.cancel",
+          "default": "ai.cancel",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "AICancelClientEvent",
+      "type": "object"
+    },
+    "AICancelData": {
+      "properties": {
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id"
+      ],
+      "title": "AICancelData",
+      "type": "object"
+    },
+    "AIMeta": {
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Id"
+        },
+        "tokens_in": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tokens In"
+        },
+        "tokens_out": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tokens Out"
+        }
+      },
+      "title": "AIMeta",
+      "type": "object"
+    },
+    "AuthClientEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/AuthData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "auth",
+          "default": "auth",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "AuthClientEvent",
+      "type": "object"
+    },
+    "AuthData": {
+      "properties": {
+        "token": {
+          "title": "Token",
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "title": "AuthData",
+      "type": "object"
+    },
+    "AuthOkData": {
+      "properties": {
+        "limits": {
+          "$ref": "#/$defs/WSLimits"
+        },
+        "server_time": {
+          "format": "date-time",
+          "title": "Server Time",
+          "type": "string"
+        },
+        "user": {
+          "$ref": "#/$defs/UserOut"
+        }
+      },
+      "required": [
+        "user",
+        "server_time",
+        "limits"
+      ],
+      "title": "AuthOkData",
+      "type": "object"
+    },
+    "AuthOkServerEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/AuthOkData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "auth.ok",
+          "default": "auth.ok",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "AuthOkServerEvent",
+      "type": "object"
+    },
+    "ErrorServerEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/WSErrorData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "error",
+          "default": "error",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "ErrorServerEvent",
+      "type": "object"
+    },
+    "Mention": {
+      "properties": {
+        "principal_id": {
+          "format": "uuid",
+          "title": "Principal Id",
+          "type": "string"
+        },
+        "principal_type": {
+          "enum": [
+            "user",
+            "bot"
+          ],
+          "title": "Principal Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "principal_type",
+        "principal_id"
+      ],
+      "title": "Mention",
+      "type": "object"
+    },
+    "MessageAckData": {
+      "properties": {
+        "client_msg_id": {
+          "title": "Client Msg Id",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "duplicate": {
+          "default": false,
+          "title": "Duplicate",
+          "type": "boolean"
+        },
+        "message_id": {
+          "format": "uuid",
+          "title": "Message Id",
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "client_msg_id",
+        "message_id",
+        "seq",
+        "created_at"
+      ],
+      "title": "MessageAckData",
+      "type": "object"
+    },
+    "MessageAckServerEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/MessageAckData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "message.ack",
+          "default": "message.ack",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "MessageAckServerEvent",
+      "type": "object"
+    },
+    "MessageCompletedData": {
+      "properties": {
+        "draft_id": {
+          "title": "Draft Id",
+          "type": "string"
+        },
+        "message": {
+          "$ref": "#/$defs/MessageObject"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "draft_id",
+        "message"
+      ],
+      "title": "MessageCompletedData",
+      "type": "object"
+    },
+    "MessageCompletedServerEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/MessageCompletedData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "message.completed",
+          "default": "message.completed",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "MessageCompletedServerEvent",
+      "type": "object"
+    },
+    "MessageCreatedData": {
+      "properties": {
+        "message": {
+          "$ref": "#/$defs/MessageObject"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "title": "MessageCreatedData",
+      "type": "object"
+    },
+    "MessageCreatedServerEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/MessageCreatedData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "message.created",
+          "default": "message.created",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "MessageCreatedServerEvent",
+      "type": "object"
+    },
+    "MessageDeltaData": {
+      "properties": {
+        "bot_id": {
+          "format": "uuid",
+          "title": "Bot Id",
+          "type": "string"
+        },
+        "chunk": {
+          "title": "Chunk",
+          "type": "string"
+        },
+        "conversation_id": {
+          "format": "uuid",
+          "title": "Conversation Id",
+          "type": "string"
+        },
+        "draft_id": {
+          "title": "Draft Id",
+          "type": "string"
+        },
+        "index": {
+          "minimum": 0,
+          "title": "Index",
+          "type": "integer"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "conversation_id",
+        "draft_id",
+        "bot_id",
+        "index",
+        "chunk"
+      ],
+      "title": "MessageDeltaData",
+      "type": "object"
+    },
+    "MessageDeltaServerEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/MessageDeltaData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "message.delta",
+          "default": "message.delta",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "MessageDeltaServerEvent",
+      "type": "object"
+    },
+    "MessageFailedData": {
+      "properties": {
+        "conversation_id": {
+          "format": "uuid",
+          "title": "Conversation Id",
+          "type": "string"
+        },
+        "draft_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Draft Id"
+        },
+        "error": {
+          "$ref": "#/$defs/WSErrorData"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "conversation_id",
+        "error"
+      ],
+      "title": "MessageFailedData",
+      "type": "object"
+    },
+    "MessageFailedServerEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/MessageFailedData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "message.failed",
+          "default": "message.failed",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "MessageFailedServerEvent",
+      "type": "object"
+    },
+    "MessageObject": {
+      "description": "正式消息（已持久化、有会话内 seq）。",
+      "properties": {
+        "ai": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AIMeta"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "client_msg_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Client Msg Id"
+        },
+        "content": {
+          "$ref": "#/$defs/TextContent"
+        },
+        "conversation_id": {
+          "format": "uuid",
+          "title": "Conversation Id",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "edited_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Edited At"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "text",
+          "default": "text",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reply_to_message_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reply To Message Id"
+        },
+        "sender": {
+          "$ref": "#/$defs/SenderBrief"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "status": {
+          "default": "active",
+          "enum": [
+            "active",
+            "edited",
+            "recalled",
+            "interrupted",
+            "deleted"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "conversation_id",
+        "seq",
+        "sender",
+        "content",
+        "created_at"
+      ],
+      "title": "MessageObject",
+      "type": "object"
+    },
+    "MessageReadClientEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/MessageReadData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "message.read",
+          "default": "message.read",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "MessageReadClientEvent",
+      "type": "object"
+    },
+    "MessageReadData": {
+      "properties": {
+        "conversation_id": {
+          "format": "uuid",
+          "title": "Conversation Id",
+          "type": "string"
+        },
+        "last_read_seq": {
+          "minimum": 0,
+          "title": "Last Read Seq",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "conversation_id",
+        "last_read_seq"
+      ],
+      "title": "MessageReadData",
+      "type": "object"
+    },
+    "MessageSendClientEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/MessageSendData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "message.send",
+          "default": "message.send",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "MessageSendClientEvent",
+      "type": "object"
+    },
+    "MessageSendData": {
+      "properties": {
+        "client_msg_id": {
+          "maxLength": 64,
+          "minLength": 8,
+          "title": "Client Msg Id",
+          "type": "string"
+        },
+        "content": {
+          "$ref": "#/$defs/TextContent"
+        },
+        "conversation_id": {
+          "format": "uuid",
+          "title": "Conversation Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "text",
+          "default": "text",
+          "title": "Kind",
+          "type": "string"
+        },
+        "mentions": {
+          "items": {
+            "$ref": "#/$defs/Mention"
+          },
+          "title": "Mentions",
+          "type": "array"
+        },
+        "reply_to_message_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reply To Message Id"
+        }
+      },
+      "required": [
+        "client_msg_id",
+        "conversation_id",
+        "content"
+      ],
+      "title": "MessageSendData",
+      "type": "object"
+    },
+    "MessageUpdatedData": {
+      "properties": {
+        "message": {
+          "$ref": "#/$defs/MessageObject"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "title": "MessageUpdatedData",
+      "type": "object"
+    },
+    "MessageUpdatedServerEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/MessageUpdatedData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "message.updated",
+          "default": "message.updated",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "MessageUpdatedServerEvent",
+      "type": "object"
+    },
+    "PingClientEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/PingData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "ping",
+          "default": "ping",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts"
+      ],
+      "title": "PingClientEvent",
+      "type": "object"
+    },
+    "PingData": {
+      "properties": {
+        "nonce": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nonce"
+        }
+      },
+      "title": "PingData",
+      "type": "object"
+    },
+    "PongData": {
+      "properties": {
+        "nonce": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nonce"
+        }
+      },
+      "title": "PongData",
+      "type": "object"
+    },
+    "PongServerEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/PongData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "pong",
+          "default": "pong",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts"
+      ],
+      "title": "PongServerEvent",
+      "type": "object"
+    },
+    "PresenceUpdateData": {
+      "properties": {
+        "last_seen_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Seen At"
+        },
+        "online": {
+          "title": "Online",
+          "type": "boolean"
+        },
+        "user_id": {
+          "format": "uuid",
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id",
+        "online"
+      ],
+      "title": "PresenceUpdateData",
+      "type": "object"
+    },
+    "PresenceUpdateServerEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/PresenceUpdateData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "presence.update",
+          "default": "presence.update",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "PresenceUpdateServerEvent",
+      "type": "object"
+    },
+    "ReceiptReadData": {
+      "properties": {
+        "conversation_id": {
+          "format": "uuid",
+          "title": "Conversation Id",
+          "type": "string"
+        },
+        "last_read_seq": {
+          "title": "Last Read Seq",
+          "type": "integer"
+        },
+        "user_id": {
+          "format": "uuid",
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "conversation_id",
+        "user_id",
+        "last_read_seq"
+      ],
+      "title": "ReceiptReadData",
+      "type": "object"
+    },
+    "ReceiptReadServerEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/ReceiptReadData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "receipt.read",
+          "default": "receipt.read",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "ReceiptReadServerEvent",
+      "type": "object"
+    },
+    "SenderBrief": {
+      "properties": {
+        "avatar_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Avatar Url"
+        },
+        "display_name": {
+          "title": "Display Name",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "user",
+            "bot",
+            "system"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "display_name"
+      ],
+      "title": "SenderBrief",
+      "type": "object"
+    },
+    "SyncRequiredData": {
+      "properties": {
+        "reason": {
+          "enum": [
+            "reconnect",
+            "gap",
+            "server_restart"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "SyncRequiredData",
+      "type": "object"
+    },
+    "SyncRequiredServerEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/SyncRequiredData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "sync.required",
+          "default": "sync.required",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "SyncRequiredServerEvent",
+      "type": "object"
+    },
+    "TextContent": {
+      "description": "v1 唯一的消息内容类型；后续 image/file 等按 kind 扩展。",
+      "properties": {
+        "text": {
+          "maxLength": 16384,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "TextContent",
+      "type": "object"
+    },
+    "TypingServerData": {
+      "properties": {
+        "conversation_id": {
+          "format": "uuid",
+          "title": "Conversation Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "start",
+            "stop"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "user_id": {
+          "format": "uuid",
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "conversation_id",
+        "user_id",
+        "state"
+      ],
+      "title": "TypingServerData",
+      "type": "object"
+    },
+    "TypingServerEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/TypingServerData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "typing",
+          "default": "typing",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "TypingServerEvent",
+      "type": "object"
+    },
+    "TypingStartClientEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/TypingStartData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "typing.start",
+          "default": "typing.start",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "TypingStartClientEvent",
+      "type": "object"
+    },
+    "TypingStartData": {
+      "properties": {
+        "conversation_id": {
+          "format": "uuid",
+          "title": "Conversation Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "conversation_id"
+      ],
+      "title": "TypingStartData",
+      "type": "object"
+    },
+    "TypingStopClientEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/TypingStopData"
+        },
+        "id": {
+          "description": "事件 ID（ULID/UUID）",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "服务端下行时回指客户端事件 id",
+          "title": "Reply To"
+        },
+        "ts": {
+          "description": "发送方毫秒时间戳（仅观测，排序用 seq）",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "typing.stop",
+          "default": "typing.stop",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "description": "协议版本（当前 1）",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "data"
+      ],
+      "title": "TypingStopClientEvent",
+      "type": "object"
+    },
+    "TypingStopData": {
+      "properties": {
+        "conversation_id": {
+          "format": "uuid",
+          "title": "Conversation Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "conversation_id"
+      ],
+      "title": "TypingStopData",
+      "type": "object"
+    },
+    "UserOut": {
+      "description": "当前登录用户 / 成员详情（不包含敏感字段）。",
+      "properties": {
+        "avatar_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Avatar Url"
+        },
+        "bio": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bio"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "display_name": {
+          "title": "Display Name",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "username": {
+          "title": "Username",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "display_name",
+        "status",
+        "created_at"
+      ],
+      "title": "UserOut",
+      "type": "object"
+    },
+    "WSErrorData": {
+      "description": "错误负载（与 REST 错误体保持一致语义）。",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "retry_after_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retry After Ms"
+        },
+        "retryable": {
+          "default": false,
+          "title": "Retryable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "WSErrorData",
+      "type": "object"
+    },
+    "WSLimits": {
+      "properties": {
+        "max_message_bytes": {
+          "title": "Max Message Bytes",
+          "type": "integer"
+        },
+        "ws_outbox": {
+          "title": "Ws Outbox",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_message_bytes",
+        "ws_outbox"
+      ],
+      "title": "WSLimits",
+      "type": "object"
+    }
+  },
+  "$id": "https://botchat.local/contracts/ws-events.v1.json",
+  "description": "v1 全量事件联合：契约导出与前端运行时校验的根模型。",
+  "discriminator": {
+    "mapping": {
+      "ai.cancel": "#/$defs/AICancelClientEvent",
+      "auth": "#/$defs/AuthClientEvent",
+      "auth.ok": "#/$defs/AuthOkServerEvent",
+      "error": "#/$defs/ErrorServerEvent",
+      "message.ack": "#/$defs/MessageAckServerEvent",
+      "message.completed": "#/$defs/MessageCompletedServerEvent",
+      "message.created": "#/$defs/MessageCreatedServerEvent",
+      "message.delta": "#/$defs/MessageDeltaServerEvent",
+      "message.failed": "#/$defs/MessageFailedServerEvent",
+      "message.read": "#/$defs/MessageReadClientEvent",
+      "message.send": "#/$defs/MessageSendClientEvent",
+      "message.updated": "#/$defs/MessageUpdatedServerEvent",
+      "ping": "#/$defs/PingClientEvent",
+      "pong": "#/$defs/PongServerEvent",
+      "presence.update": "#/$defs/PresenceUpdateServerEvent",
+      "receipt.read": "#/$defs/ReceiptReadServerEvent",
+      "sync.required": "#/$defs/SyncRequiredServerEvent",
+      "typing": "#/$defs/TypingServerEvent",
+      "typing.start": "#/$defs/TypingStartClientEvent",
+      "typing.stop": "#/$defs/TypingStopClientEvent"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/AuthClientEvent"
+    },
+    {
+      "$ref": "#/$defs/PingClientEvent"
+    },
+    {
+      "$ref": "#/$defs/MessageSendClientEvent"
+    },
+    {
+      "$ref": "#/$defs/MessageReadClientEvent"
+    },
+    {
+      "$ref": "#/$defs/TypingStartClientEvent"
+    },
+    {
+      "$ref": "#/$defs/TypingStopClientEvent"
+    },
+    {
+      "$ref": "#/$defs/AICancelClientEvent"
+    },
+    {
+      "$ref": "#/$defs/AuthOkServerEvent"
+    },
+    {
+      "$ref": "#/$defs/PongServerEvent"
+    },
+    {
+      "$ref": "#/$defs/MessageAckServerEvent"
+    },
+    {
+      "$ref": "#/$defs/MessageCreatedServerEvent"
+    },
+    {
+      "$ref": "#/$defs/MessageUpdatedServerEvent"
+    },
+    {
+      "$ref": "#/$defs/MessageDeltaServerEvent"
+    },
+    {
+      "$ref": "#/$defs/MessageCompletedServerEvent"
+    },
+    {
+      "$ref": "#/$defs/MessageFailedServerEvent"
+    },
+    {
+      "$ref": "#/$defs/ReceiptReadServerEvent"
+    },
+    {
+      "$ref": "#/$defs/TypingServerEvent"
+    },
+    {
+      "$ref": "#/$defs/PresenceUpdateServerEvent"
+    },
+    {
+      "$ref": "#/$defs/SyncRequiredServerEvent"
+    },
+    {
+      "$ref": "#/$defs/ErrorServerEvent"
+    }
+  ],
+  "title": "WSEventV1",
+  "x-contract-version": 1
+}

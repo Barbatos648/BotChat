@@ -1,0 +1,16 @@
+# 统一换行：仓库内一律 LF（Windows 检出也保持 LF，避免 diff 噪声）
+* text=auto eol=lf
+
+# 二进制文件不做换行/文本处理
+*.png binary
+*.ico binary
+*.icns binary
+*.jpg binary
+*.jpeg binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+
+# 锁文件按文本处理，便于 review diff
+pnpm-lock.yaml text eol=lf
+uv.lock text eol=lf

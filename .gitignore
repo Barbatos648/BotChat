@@ -1,0 +1,59 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# ---------- Node ----------
+node_modules/
+.vite/
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# ---------- Rust / Tauri ----------
+target/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+*.pdb
+*.exp
+*.lib
+
+# ---------- 本地环境与密钥 ----------
+.env
+.env.*
+!.env.example
+!deploy/.env.prod.example
+*.local
+
+# ---------- 工具缓存（本地构建/依赖缓存，不入库） ----------
+.cache/
+.pnpm-store/
+pytest-cache-files-*/
+
+# ---------- 数据库 / 日志 ----------
+*.db
+*.sqlite3
+*.sqlite
+*.log
+logs/
+
+# ---------- OS / 编辑器 ----------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# ---------- 构建产物 ----------
+apps/desktop/src-tauri/target/
+apps/desktop/dist/
+artifacts/
+deploy/data/

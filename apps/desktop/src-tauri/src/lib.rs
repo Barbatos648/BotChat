@@ -1,0 +1,237 @@
+//! Tauri 应用入口（Rust 壳层）。
+//!
+//! 职责保持最小：窗口创建 + 启动阶段的健壮性处理。
+//! 后续的托盘、通知、自动更新、本地 SQL 等通过官方插件接入
+//! （见 docs/architecture.md §7.4 平台适配层）。
+//!
+//! 启动健壮性（实测问题后补）：
+//! 1. **单实例保护**：同一 WebView2 用户数据目录只允许一个实例，第二个实例会以
+//!    `WebView2 error 0x800700AA（资源在使用中）` 静默崩溃。这里用命名互斥量提前
+//!    拦截并提示用户（创建前先 SetLastError(0)，避免误判）。
+//! 2. **启动失败可见**：GUI 程序没有控制台，初始化失败时用户只看到"点了没反应"。
+//!    catch panic 后弹窗 + 写日志到 `%LOCALAPPDATA%\BotChat\startup-error.log`。
+//! 3. **`--reset-webview-data` 修复参数**：删除 `%LOCALAPPDATA%\com.botchat.desktop`
+//!    下的 WebView2 用户数据后重新启动，用于修复数据目录损坏/权限错乱导致的
+//!    "只有管理员能启动"或 `0x800700AA` 问题。
+
+#[cfg(windows)]
+mod windows_support {
+    use std::ffi::{c_void, OsStr};
+    use std::os::windows::ffi::OsStrExt;
+
+    type Handle = *mut c_void;
+    const ERROR_ALREADY_EXISTS: u32 = 183;
+    const MB_OK: u32 = 0x0000_0000;
+    const MB_ICONERROR: u32 = 0x0000_0010;
+    const MB_ICONINFORMATION: u32 = 0x0000_0040;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateMutexW(
+            lp_mutex_attributes: *const c_void,
+            initial_owner: i32,
+            name: *const u16,
+        ) -> Handle;
+        fn GetLastError() -> u32;
+        fn SetLastError(error_code: u32);
+        fn CloseHandle(handle: Handle) -> i32;
+    }
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn MessageBoxW(hwnd: Handle, text: *const u16, caption: *const u16, u_type: u32) -> i32;
+    }
+
+    fn to_wide(text: &str) -> Vec<u16> {
+        OsStr::new(text)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
+    }
+
+    /// 命名互斥量的 RAII 守卫：进程存活期间持有，退出自动释放。
+    pub struct SingleInstanceGuard(Handle);
+
+    impl Drop for SingleInstanceGuard {
+        fn drop(&mut self) {
+            unsafe {
+                CloseHandle(self.0);
+            }
+        }
+    }
+
+    /// 尝试获取单实例锁；`None` 表示已有实例在运行（或互斥量创建失败）。
+    ///
+    /// 注意：必须先 `SetLastError(0)`，否则线程上残留的旧错误码可能导致误判
+    /// "已有实例"（曾出现过启动直接退出、无任何窗口的问题）。
+    pub fn acquire_single_instance() -> Result<SingleInstanceGuard, u32> {
+        let name = to_wide("Local\\BotChat_SingleInstance");
+        unsafe {
+            SetLastError(0);
+        }
+        let handle = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
+        if handle.is_null() {
+            return Err(unsafe { GetLastError() });
+        }
+        let last_error = unsafe { GetLastError() };
+        if last_error == ERROR_ALREADY_EXISTS {
+            unsafe {
+                CloseHandle(handle);
+            }
+            Err(ERROR_ALREADY_EXISTS)
+        } else {
+            Ok(SingleInstanceGuard(handle))
+        }
+    }
+
+    pub fn show_error(message: &str) {
+        let text = to_wide(message);
+        let caption = to_wide("BotChat 启动失败");
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                text.as_ptr(),
+                caption.as_ptr(),
+                MB_OK | MB_ICONERROR,
+            );
+        }
+    }
+
+    pub fn show_info(message: &str) {
+        let text = to_wide(message);
+        let caption = to_wide("BotChat");
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                text.as_ptr(),
+                caption.as_ptr(),
+                MB_OK | MB_ICONINFORMATION,
+            );
+        }
+    }
+}
+
+/// WebView2 用户数据目录（与 tauri.conf.json 的 identifier 对应）。
+fn webview_data_dir() -> Option<std::path::PathBuf> {
+    std::env::var_os("LOCALAPPDATA")
+        .map(std::path::PathBuf::from)
+        .map(|base| base.join("com.botchat.desktop"))
+}
+
+/// 启动失败时把原因写入日志文件（GUI 无控制台时唯一可留存的证据）。
+///
+/// 依次尝试 `%LOCALAPPDATA%\\BotChat`、`%TEMP%\\BotChat`，返回实际写入路径
+/// 或失败原因，便于在错误弹窗里告诉用户去哪里看日志。
+fn write_startup_log(message: &str) -> String {
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    if let Some(base) = std::env::var_os("LOCALAPPDATA") {
+        candidates.push(std::path::PathBuf::from(base).join("BotChat"));
+    }
+    candidates.push(std::env::temp_dir().join("BotChat"));
+
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0);
+    let content = format!("[{timestamp}] {message}\n");
+
+    let mut last_error = String::from("未知错误");
+    for dir in candidates {
+        let path = dir.join("startup-error.log");
+        if let Err(error) = std::fs::create_dir_all(&dir) {
+            last_error = format!("创建目录 {} 失败: {error}", dir.display());
+            continue;
+        }
+        match std::fs::write(&path, &content) {
+            Ok(()) => return path.display().to_string(),
+            Err(error) => last_error = format!("写入 {} 失败: {error}", path.display()),
+        }
+    }
+    format!("日志写入失败（{last_error}）")
+}
+
+/// 统一处理启动失败：日志 + 控制台 + 弹窗。
+fn report_startup_failure(message: &str) {
+    let hint = [
+        "常见原因：",
+        "1) 已有另一个 BotChat 实例在运行（同一 WebView2 数据目录只允许一个实例）；",
+        "2) 上次异常退出残留了 WebView2 进程（任务管理器结束 BotChat / msedgewebview2 后重试）；",
+        "3) WebView2 用户数据目录损坏或被高权限进程占用（运行 botchat-desktop.exe --reset-webview-data 后重试）；",
+        "4) WebView2 Runtime 异常（在「应用和功能」中修复/重装 Microsoft Edge WebView2 Runtime）。",
+    ]
+    .join("\n");
+    let log_location = write_startup_log(message);
+    let full = format!("{message}\n\n{hint}\n\n日志：{log_location}");
+    eprintln!("{full}");
+    #[cfg(windows)]
+    windows_support::show_error(&full);
+}
+
+/// 处理 `--reset-webview-data`：删除 WebView2 用户数据目录（不影响服务端数据）。
+fn reset_webview_data_if_requested() -> bool {
+    let requested = std::env::args().any(|arg| arg == "--reset-webview-data");
+    if !requested {
+        return false;
+    }
+    let Some(dir) = webview_data_dir() else {
+        eprintln!("[BotChat] 无法确定 LOCALAPPDATA，跳过 WebView2 数据重置");
+        return true;
+    };
+    match std::fs::remove_dir_all(&dir) {
+        Ok(()) => eprintln!("[BotChat] 已重置 WebView2 数据目录: {}", dir.display()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            eprintln!("[BotChat] WebView2 数据目录无需重置（不存在）: {}", dir.display());
+        }
+        Err(error) => {
+            eprintln!(
+                "[BotChat] 重置 WebView2 数据目录失败: {} -> {error}",
+                dir.display()
+            );
+            #[cfg(windows)]
+            windows_support::show_error(&format!(
+                "重置 WebView2 数据目录失败：\n{}\n{error}\n\n请先结束所有 BotChat / msedgewebview2 进程，或手动删除该目录后重试。",
+                dir.display()
+            ));
+        }
+    }
+    true
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    // 0) 修复参数：重置 WebView2 用户数据（解决数据/权限错乱导致的启动失败）
+    if reset_webview_data_if_requested() {
+        // 重置后继续正常启动
+    }
+
+    // 1) 单实例保护：已安装版与便携版共用同一 WebView2 数据目录，同时启动必崩。
+    //    guard 必须绑定在 run() 作用域内、存活到进程结束。
+    #[cfg(windows)]
+    let instance_guard = windows_support::acquire_single_instance();
+
+    #[cfg(windows)]
+    if let Err(error_code) = instance_guard {
+        let message = "BotChat 已经在运行。\n\n请切换到已有窗口。\n如果看不到窗口：请在任务管理器中结束 BotChat / msedgewebview2 进程后重试。";
+        eprintln!("[BotChat] 单实例检测: 已有实例（错误码 {error_code}）");
+        windows_support::show_info(message);
+        return;
+    }
+
+    // 2) catch panic：Tauri/WebView2 初始化失败时弹窗提示并写日志
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        tauri::Builder::default().run(tauri::generate_context!())
+    }));
+
+    match result {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => report_startup_failure(&format!("应用启动失败：{error}")),
+        Err(payload) => {
+            let detail = payload
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| payload.downcast_ref::<&str>().map(|text| (*text).to_string()))
+                .unwrap_or_else(|| "未知 panic".to_string());
+            report_startup_failure(&format!("应用启动失败：{detail}"));
+        }
+    }
+}

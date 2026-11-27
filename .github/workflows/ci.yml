@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Server (Python)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: botchat
+          POSTGRES_PASSWORD: botchat
+          POSTGRES_DB: botchat
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U botchat -d botchat"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://botchat:botchat@127.0.0.1:5432/botchat
+      JWT_SECRET: ci-secret-0123456789-0123456789-abcdef
+      REDIS_URL: ""
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+          enable-cache: true
+      - name: Install Python 3.13
+        run: uv python install 3.13
+      - name: Install dependencies
+        run: uv sync --directory apps/server --frozen
+      - name: Ruff lint
+        run: uv run --directory apps/server ruff check .
+      - name: Ruff format check
+        run: uv run --directory apps/server ruff format --check .
+      - name: Mypy
+        run: uv run --directory apps/server mypy app
+      - name: Pytest
+        run: uv run --directory apps/server pytest
+      - name: Alembic migrations（真实 PG：upgrade → check → downgrade）
+        run: |
+          uv run --directory apps/server alembic upgrade head
+          uv run --directory apps/server alembic check
+          uv run --directory apps/server alembic downgrade base
+
+  web:
+    name: Web (Node)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: ESLint
+        run: pnpm lint:web
+      - name: TypeScript
+        run: pnpm typecheck:web
+      - name: Unit tests
+        run: pnpm test:web
+      - name: Build frontend
+        run: pnpm build:web
+
+  contracts:
+    name: Contracts drift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+          enable-cache: true
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install Python deps
+        run: uv python install 3.13 && uv sync --directory apps/server --frozen
+      - name: Install Node deps
+        run: pnpm install --frozen-lockfile
+      - name: Verify contracts are up to date
+        run: pnpm contracts:check
+
+  desktop-check:
+    name: Desktop shell (Rust)
+    runs-on: windows-latest
+    # 体积较大且对 PR 价值有限：只在 main 与手动触发时验证 Tauri 壳可编译
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: Install Node deps
+        run: pnpm install --frozen-lockfile
+      - name: Cargo check
+        run: cargo check
+        working-directory: apps/desktop/src-tauri

@@ -1,0 +1,762 @@
+/* eslint-disable */
+/**
+ * ⚠️ 自动生成文件，请勿手动修改。
+ * 来源：contracts/ws-events.v1.json（服务端 Pydantic 模型导出，唯一事实源）
+ * 重新生成：pnpm contracts
+ */
+
+// WS v1 事件联合类型（信封 + 全部事件负载）
+export type AnyWSEvent = WSEventV1;
+/**
+ * v1 全量事件联合：契约导出与前端运行时校验的根模型。
+ */
+export type WSEventV1 =
+  | AuthClientEvent
+  | PingClientEvent
+  | MessageSendClientEvent
+  | MessageReadClientEvent
+  | TypingStartClientEvent
+  | TypingStopClientEvent
+  | AICancelClientEvent
+  | AuthOkServerEvent
+  | PongServerEvent
+  | MessageAckServerEvent
+  | MessageCreatedServerEvent
+  | MessageUpdatedServerEvent
+  | MessageDeltaServerEvent
+  | MessageCompletedServerEvent
+  | MessageFailedServerEvent
+  | ReceiptReadServerEvent
+  | TypingServerEvent
+  | PresenceUpdateServerEvent
+  | SyncRequiredServerEvent
+  | ErrorServerEvent;
+export type Token = string;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts = number;
+export type Type = 'auth';
+/**
+ * 协议版本（当前 1）
+ */
+export type V = number;
+export type Nonce = string | null;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id1 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo1 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts1 = number;
+export type Type1 = 'ping';
+/**
+ * 协议版本（当前 1）
+ */
+export type V1 = number;
+export type ClientMsgId = string;
+export type Text = string;
+export type ConversationId = string;
+export type Kind = 'text';
+export type PrincipalId = string;
+export type PrincipalType = 'user' | 'bot';
+export type Mentions = Mention[];
+export type ReplyToMessageId = string | null;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id2 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo2 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts2 = number;
+export type Type2 = 'message.send';
+/**
+ * 协议版本（当前 1）
+ */
+export type V2 = number;
+export type ConversationId1 = string;
+export type LastReadSeq = number;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id3 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo3 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts3 = number;
+export type Type3 = 'message.read';
+/**
+ * 协议版本（当前 1）
+ */
+export type V3 = number;
+export type ConversationId2 = string;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id4 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo4 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts4 = number;
+export type Type4 = 'typing.start';
+/**
+ * 协议版本（当前 1）
+ */
+export type V4 = number;
+export type ConversationId3 = string;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id5 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo5 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts5 = number;
+export type Type5 = 'typing.stop';
+/**
+ * 协议版本（当前 1）
+ */
+export type V5 = number;
+export type RunId = string;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id6 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo6 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts6 = number;
+export type Type6 = 'ai.cancel';
+/**
+ * 协议版本（当前 1）
+ */
+export type V6 = number;
+export type MaxMessageBytes = number;
+export type WsOutbox = number;
+export type ServerTime = string;
+export type AvatarUrl = string | null;
+export type Bio = string | null;
+export type CreatedAt = string;
+export type DisplayName = string;
+export type Id7 = string;
+export type Status = string;
+export type Username = string;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id8 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo7 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts7 = number;
+export type Type7 = 'auth.ok';
+/**
+ * 协议版本（当前 1）
+ */
+export type V7 = number;
+export type Nonce1 = string | null;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id9 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo8 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts8 = number;
+export type Type8 = 'pong';
+/**
+ * 协议版本（当前 1）
+ */
+export type V8 = number;
+export type ClientMsgId1 = string;
+export type CreatedAt1 = string;
+export type Duplicate = boolean;
+export type MessageId = string;
+export type Seq = number;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id10 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo9 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts9 = number;
+export type Type9 = 'message.ack';
+/**
+ * 协议版本（当前 1）
+ */
+export type V9 = number;
+export type Model = string | null;
+export type Provider = string | null;
+export type RunId1 = string | null;
+export type TokensIn = number | null;
+export type TokensOut = number | null;
+export type ClientMsgId2 = string | null;
+export type ConversationId4 = string;
+export type CreatedAt2 = string;
+export type EditedAt = string | null;
+export type Id11 = string;
+export type Kind1 = 'text';
+export type ReplyToMessageId1 = string | null;
+export type AvatarUrl1 = string | null;
+export type DisplayName1 = string;
+export type Id12 = string;
+export type Type10 = 'user' | 'bot' | 'system';
+export type Seq1 = number;
+export type Status1 = 'active' | 'edited' | 'recalled' | 'interrupted' | 'deleted';
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id13 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo10 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts10 = number;
+export type Type11 = 'message.created';
+/**
+ * 协议版本（当前 1）
+ */
+export type V10 = number;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id14 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo11 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts11 = number;
+export type Type12 = 'message.updated';
+/**
+ * 协议版本（当前 1）
+ */
+export type V11 = number;
+export type BotId = string;
+export type Chunk = string;
+export type ConversationId5 = string;
+export type DraftId = string;
+export type Index = number;
+export type RunId2 = string;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id15 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo12 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts12 = number;
+export type Type13 = 'message.delta';
+/**
+ * 协议版本（当前 1）
+ */
+export type V12 = number;
+export type DraftId1 = string;
+export type RunId3 = string;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id16 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo13 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts13 = number;
+export type Type14 = 'message.completed';
+/**
+ * 协议版本（当前 1）
+ */
+export type V13 = number;
+export type ConversationId6 = string;
+export type DraftId2 = string | null;
+export type Code = string;
+export type Detail = {
+  [k: string]: unknown;
+} | null;
+export type Message = string;
+export type RetryAfterMs = number | null;
+export type Retryable = boolean;
+export type RunId4 = string;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id17 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo14 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts14 = number;
+export type Type15 = 'message.failed';
+/**
+ * 协议版本（当前 1）
+ */
+export type V14 = number;
+export type ConversationId7 = string;
+export type LastReadSeq1 = number;
+export type UserId = string;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id18 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo15 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts15 = number;
+export type Type16 = 'receipt.read';
+/**
+ * 协议版本（当前 1）
+ */
+export type V15 = number;
+export type ConversationId8 = string;
+export type State = 'start' | 'stop';
+export type UserId1 = string;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id19 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo16 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts16 = number;
+export type Type17 = 'typing';
+/**
+ * 协议版本（当前 1）
+ */
+export type V16 = number;
+export type LastSeenAt = string | null;
+export type Online = boolean;
+export type UserId2 = string;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id20 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo17 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts17 = number;
+export type Type18 = 'presence.update';
+/**
+ * 协议版本（当前 1）
+ */
+export type V17 = number;
+export type Reason = 'reconnect' | 'gap' | 'server_restart';
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id21 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo18 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts18 = number;
+export type Type19 = 'sync.required';
+/**
+ * 协议版本（当前 1）
+ */
+export type V18 = number;
+/**
+ * 事件 ID（ULID/UUID）
+ */
+export type Id22 = string;
+/**
+ * 服务端下行时回指客户端事件 id
+ */
+export type ReplyTo19 = string | null;
+/**
+ * 发送方毫秒时间戳（仅观测，排序用 seq）
+ */
+export type Ts19 = number;
+export type Type20 = 'error';
+/**
+ * 协议版本（当前 1）
+ */
+export type V19 = number;
+
+export interface AuthClientEvent {
+  data: AuthData;
+  id: Id;
+  reply_to?: ReplyTo;
+  ts: Ts;
+  type?: Type;
+  v?: V;
+}
+export interface AuthData {
+  token: Token;
+}
+export interface PingClientEvent {
+  data?: PingData;
+  id: Id1;
+  reply_to?: ReplyTo1;
+  ts: Ts1;
+  type?: Type1;
+  v?: V1;
+}
+export interface PingData {
+  nonce?: Nonce;
+}
+export interface MessageSendClientEvent {
+  data: MessageSendData;
+  id: Id2;
+  reply_to?: ReplyTo2;
+  ts: Ts2;
+  type?: Type2;
+  v?: V2;
+}
+export interface MessageSendData {
+  client_msg_id: ClientMsgId;
+  content: TextContent;
+  conversation_id: ConversationId;
+  kind?: Kind;
+  mentions?: Mentions;
+  reply_to_message_id?: ReplyToMessageId;
+}
+/**
+ * v1 唯一的消息内容类型；后续 image/file 等按 kind 扩展。
+ */
+export interface TextContent {
+  text: Text;
+}
+export interface Mention {
+  principal_id: PrincipalId;
+  principal_type: PrincipalType;
+}
+export interface MessageReadClientEvent {
+  data: MessageReadData;
+  id: Id3;
+  reply_to?: ReplyTo3;
+  ts: Ts3;
+  type?: Type3;
+  v?: V3;
+}
+export interface MessageReadData {
+  conversation_id: ConversationId1;
+  last_read_seq: LastReadSeq;
+}
+export interface TypingStartClientEvent {
+  data: TypingStartData;
+  id: Id4;
+  reply_to?: ReplyTo4;
+  ts: Ts4;
+  type?: Type4;
+  v?: V4;
+}
+export interface TypingStartData {
+  conversation_id: ConversationId2;
+}
+export interface TypingStopClientEvent {
+  data: TypingStopData;
+  id: Id5;
+  reply_to?: ReplyTo5;
+  ts: Ts5;
+  type?: Type5;
+  v?: V5;
+}
+export interface TypingStopData {
+  conversation_id: ConversationId3;
+}
+export interface AICancelClientEvent {
+  data: AICancelData;
+  id: Id6;
+  reply_to?: ReplyTo6;
+  ts: Ts6;
+  type?: Type6;
+  v?: V6;
+}
+export interface AICancelData {
+  run_id: RunId;
+}
+export interface AuthOkServerEvent {
+  data: AuthOkData;
+  id: Id8;
+  reply_to?: ReplyTo7;
+  ts: Ts7;
+  type?: Type7;
+  v?: V7;
+}
+export interface AuthOkData {
+  limits: WSLimits;
+  server_time: ServerTime;
+  user: UserOut;
+}
+export interface WSLimits {
+  max_message_bytes: MaxMessageBytes;
+  ws_outbox: WsOutbox;
+}
+/**
+ * 当前登录用户 / 成员详情（不包含敏感字段）。
+ */
+export interface UserOut {
+  avatar_url?: AvatarUrl;
+  bio?: Bio;
+  created_at: CreatedAt;
+  display_name: DisplayName;
+  id: Id7;
+  status: Status;
+  username: Username;
+}
+export interface PongServerEvent {
+  data?: PongData;
+  id: Id9;
+  reply_to?: ReplyTo8;
+  ts: Ts8;
+  type?: Type8;
+  v?: V8;
+}
+export interface PongData {
+  nonce?: Nonce1;
+}
+export interface MessageAckServerEvent {
+  data: MessageAckData;
+  id: Id10;
+  reply_to?: ReplyTo9;
+  ts: Ts9;
+  type?: Type9;
+  v?: V9;
+}
+export interface MessageAckData {
+  client_msg_id: ClientMsgId1;
+  created_at: CreatedAt1;
+  duplicate?: Duplicate;
+  message_id: MessageId;
+  seq: Seq;
+}
+export interface MessageCreatedServerEvent {
+  data: MessageCreatedData;
+  id: Id13;
+  reply_to?: ReplyTo10;
+  ts: Ts10;
+  type?: Type11;
+  v?: V10;
+}
+export interface MessageCreatedData {
+  message: MessageObject;
+}
+/**
+ * 正式消息（已持久化、有会话内 seq）。
+ */
+export interface MessageObject {
+  ai?: AIMeta | null;
+  client_msg_id?: ClientMsgId2;
+  content: TextContent;
+  conversation_id: ConversationId4;
+  created_at: CreatedAt2;
+  edited_at?: EditedAt;
+  id: Id11;
+  kind?: Kind1;
+  reply_to_message_id?: ReplyToMessageId1;
+  sender: SenderBrief;
+  seq: Seq1;
+  status?: Status1;
+}
+export interface AIMeta {
+  model?: Model;
+  provider?: Provider;
+  run_id?: RunId1;
+  tokens_in?: TokensIn;
+  tokens_out?: TokensOut;
+}
+export interface SenderBrief {
+  avatar_url?: AvatarUrl1;
+  display_name: DisplayName1;
+  id: Id12;
+  type: Type10;
+}
+export interface MessageUpdatedServerEvent {
+  data: MessageUpdatedData;
+  id: Id14;
+  reply_to?: ReplyTo11;
+  ts: Ts11;
+  type?: Type12;
+  v?: V11;
+}
+export interface MessageUpdatedData {
+  message: MessageObject;
+}
+export interface MessageDeltaServerEvent {
+  data: MessageDeltaData;
+  id: Id15;
+  reply_to?: ReplyTo12;
+  ts: Ts12;
+  type?: Type13;
+  v?: V12;
+}
+export interface MessageDeltaData {
+  bot_id: BotId;
+  chunk: Chunk;
+  conversation_id: ConversationId5;
+  draft_id: DraftId;
+  index: Index;
+  run_id: RunId2;
+}
+export interface MessageCompletedServerEvent {
+  data: MessageCompletedData;
+  id: Id16;
+  reply_to?: ReplyTo13;
+  ts: Ts13;
+  type?: Type14;
+  v?: V13;
+}
+export interface MessageCompletedData {
+  draft_id: DraftId1;
+  message: MessageObject;
+  run_id: RunId3;
+}
+export interface MessageFailedServerEvent {
+  data: MessageFailedData;
+  id: Id17;
+  reply_to?: ReplyTo14;
+  ts: Ts14;
+  type?: Type15;
+  v?: V14;
+}
+export interface MessageFailedData {
+  conversation_id: ConversationId6;
+  draft_id?: DraftId2;
+  error: WSErrorData;
+  run_id: RunId4;
+}
+/**
+ * 错误负载（与 REST 错误体保持一致语义）。
+ */
+export interface WSErrorData {
+  code: Code;
+  detail?: Detail;
+  message: Message;
+  retry_after_ms?: RetryAfterMs;
+  retryable?: Retryable;
+}
+export interface ReceiptReadServerEvent {
+  data: ReceiptReadData;
+  id: Id18;
+  reply_to?: ReplyTo15;
+  ts: Ts15;
+  type?: Type16;
+  v?: V15;
+}
+export interface ReceiptReadData {
+  conversation_id: ConversationId7;
+  last_read_seq: LastReadSeq1;
+  user_id: UserId;
+}
+export interface TypingServerEvent {
+  data: TypingServerData;
+  id: Id19;
+  reply_to?: ReplyTo16;
+  ts: Ts16;
+  type?: Type17;
+  v?: V16;
+}
+export interface TypingServerData {
+  conversation_id: ConversationId8;
+  state: State;
+  user_id: UserId1;
+}
+export interface PresenceUpdateServerEvent {
+  data: PresenceUpdateData;
+  id: Id20;
+  reply_to?: ReplyTo17;
+  ts: Ts17;
+  type?: Type18;
+  v?: V17;
+}
+export interface PresenceUpdateData {
+  last_seen_at?: LastSeenAt;
+  online: Online;
+  user_id: UserId2;
+}
+export interface SyncRequiredServerEvent {
+  data: SyncRequiredData;
+  id: Id21;
+  reply_to?: ReplyTo18;
+  ts: Ts18;
+  type?: Type19;
+  v?: V18;
+}
+export interface SyncRequiredData {
+  reason: Reason;
+}
+export interface ErrorServerEvent {
+  data: WSErrorData;
+  id: Id22;
+  reply_to?: ReplyTo19;
+  ts: Ts19;
+  type?: Type20;
+  v?: V19;
+}
