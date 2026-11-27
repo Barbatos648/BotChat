@@ -8,7 +8,8 @@ export const apiClient = createApiClient({
   baseUrl: API_BASE_URL,
   getAccessToken,
   onUnauthorized() {
-    // M0：401 直接清理登录态回登录页；M1 增加 refresh token 自动续期
+    // TODO(M1-UI-5): 当前 401 直接清理登录态；M1 用 refresh token 静默续期并重放请求。
+    // 任务清单见仓库根目录 TODO.md 的「M1-UI · 桌面聊天界面」。
     useAuthStore.getState().clear();
   },
 });

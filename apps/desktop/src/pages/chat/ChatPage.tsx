@@ -7,6 +7,9 @@ import { fetchMe, logout } from '../../features/auth/api';
 import { useAuthStore } from '../../features/auth/store';
 import { getPlatform } from '../../shared/platform';
 
+// TODO(M1-UI): 会话列表 / 消息流 / 输入框 / 发送状态 / 本地缓存，
+// 任务清单见仓库根目录 TODO.md 的「M1-UI · 桌面聊天界面」。
+
 function Sidebar({ user }: { user: UserOut }) {
   return (
     <aside className="flex w-72 flex-col border-r border-slate-800 bg-slate-950/60">

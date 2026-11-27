@@ -264,6 +264,8 @@ apps/server/app/
 | `notifications` | 系统通知、未读聚合 | events + REST | conversations | ⬜ M3 |
 | `moderation` | 内容安全钩子 | event hook | messages | ⬜ M4 |
 
+> 模块级任务清单、任务编号与验收标准见 [TODO.md](../TODO.md)；状态以本表与 [§16.2](#162-待实现) 为准。
+
 ### 6.3 模块内部标准文件
 
 每个模块保持同一套骨架，任何人打开任意模块都能立刻定位代码：

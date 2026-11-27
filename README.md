@@ -11,19 +11,55 @@ Bot/AI 以「会话成员」的身份接入，支持流式回复与后续的工�
 ## 当前状态
 
 **M0 工程底座已完成**：Monorepo、认证链路、数据模型与迁移、实时通信契约、契约生成流水线、桌面端骨架、安装器与签名流水线、CI 均已落地并有自动化验证。
-下一阶段为 **M1：会话与消息实时收发**。
+下一阶段为 **M1：会话与消息实时收发**。各模块的待办任务、任务编号与验收标准见 **[TODO.md](TODO.md)**，可直接作为 Issue / PR 拆分依据。
 
-| 已完成（M0） | 规划中 |
+| 已完成（M0） | 待开发（详见 TODO.md） |
 | --- | --- |
-| Monorepo 工程底座（pnpm workspace + uv + CI） | M1：会话 / 消息 / 实时事件 / 离线同步 / 桌面聊天界面 |
-| 服务端 core（配置、日志、DB、Redis 降级、事件总线、任务队列、存储抽象） | M2：Bot 管理、OpenAI 兼容 Provider、流式回复、运行记录 |
-| 认证：注册、登录、JWT、refresh 轮换、单端登录、登出 | M3：群聊、附件、通知、限流、审计、自动更新 |
-| 用户资料与 Principal 主体抽象 | M4：RAG 知识库、工具调用/MCP、多端复用 |
+| Monorepo 工程底座（pnpm workspace + uv + CI） | 🚧 M1：会话 / 消息 / 实时事件 / 离线同步 / 桌面聊天界面 |
+| 服务端 core（配置、日志、DB、Redis 降级、事件总线、任务队列、存储抽象） | ⬜ M2：Bot 管理、OpenAI 兼容 Provider、流式回复、运行记录 |
+| 认证：注册、登录、JWT、refresh 轮换、单端登录、登出 | ⬜ M3：群聊、附件、通知、限流、审计、自动更新 |
+| 用户资料与 Principal 主体抽象 | ⬜ M4：RAG 知识库、工具调用/MCP、多端复用 |
 | users / credentials / auth_sessions / conversations / conversation_members / messages + Alembic 迁移 | |
 | WebSocket v1 事件契约（20 个事件）、鉴权与心跳网关、单实例保护、启动失败日志 | |
 | 契约流水线：OpenAPI + WS Schema → TypeScript 类型，CI 防漂移 | |
 | 桌面端：Tauri 2 + React 19 + TypeScript + Tailwind；登录/注册、聊天占位页、平台适配层、WS 客户端内核 | |
 | 安装与分发：NSIS 安装包（当前用户安装、免管理员）、WebView2 自动安装、代码签名流水线 | |
+
+---
+
+## 模块开发状态
+
+> 状态：✅ 已完成 · 🚧 待开发（下一阶段）· ⬜ 待开发（计划）。完整任务清单见 **[TODO.md](TODO.md)**。
+
+### 服务端
+
+| 模块 | 职责 | 状态 | TODO |
+| --- | --- | --- | --- |
+| core / identity / users | 基础设施、认证、用户资料与 Principal | ✅ 已完成 | — |
+| conversations | 会话、成员、置顶/未读 | 🚧 待开发（M1） | M1-CONV |
+| messages | 消息写入、`seq`、幂等、历史分页、已读 | 🚧 待开发（M1） | M1-MSG |
+| realtime | WS 契约与鉴权 ✅；业务事件待开发 | 🚧 待开发（M1） | M1-RT |
+| sync | 增量同步、离线补拉 | 🚧 待开发（M1） | M1-SYNC |
+| presence | 在线状态、输入中 | ⬜ 待开发（M2） | M2-PRES |
+| bots | Bot CRUD、会话绑定、触发策略 | ⬜ 待开发（M2） | M2-BOT |
+| ai | Provider、上下文、流式运行 | ⬜ 待开发（M2） | M2-AI / M2-RUN |
+| usage / files / notifications | 计量配额、附件、通知 | ⬜ 待开发（M3） | M3-USAGE / M3-FILES / M3-NOTIFY |
+| moderation | 内容安全钩子 | ⬜ 待开发（M4） | M4-MOD |
+
+### 桌面端与共享包
+
+| 模块 | 说明 | 状态 | TODO |
+| --- | --- | --- | --- |
+| auth / 登录注册 | 登录、注册、单端登录踢下线 | ✅ 已完成 | — |
+| 聊天界面 | 会话列表、消息流、输入框、发送状态、本地缓存 | 🚧 待开发（M1） | M1-UI |
+| client-core | WS 状态机骨架 ✅；同步/outbox 待开发 | 🚧 待开发（M1） | M1-CC |
+| Bot 管理 / 流式 UI | Bot 配置页、流式草稿气泡、运行错误展示 | ⬜ 待开发（M2） | M2-UI |
+| 设置 / 通知 / 托盘 / 自动更新 | 桌面体验与发布能力 | ⬜ 待开发（M3） | M3-RELEASE / M3-NOTIFY |
+| shared / api-client / ws-protocol / ui | 共享常量、REST 客户端、WS 协议、设计系统骨架 | ✅ 骨架完成 | — |
+
+### 工程与质量
+
+契约扩展、数据库迁移、e2e 测试、可观测性、文档同步等跨模块任务见 [TODO.md](TODO.md)。
 
 ---
 
@@ -183,6 +219,7 @@ node scripts/smoke.mjs         # 服务端启动后的端到端冒烟（注册/�
 | [数据模型](docs/data-model.md) | ER 模型、表结构、序号不变量、迁移规范、数据量预案 |
 | [构建与发布](docs/BUILD.md) | 环境要求、本地构建、代码签名、安装前置、CI 发布、故障排查 |
 | [协作规范](docs/collaboration.md) | 角色与目录所有权、分支/PR/CI、契约变更流程、里程碑与任务拆分 |
+| **[开发任务清单（TODO）](TODO.md)** | **按模块/里程碑拆分的待办任务、任务编号、验收标准与认领方式** |
 | [架构决策记录](docs/adr/) | 技术栈、模块化单体、桌面壳、包管理链接策略 |
 
 ---
@@ -192,15 +229,16 @@ node scripts/smoke.mjs         # 服务端启动后的端到端冒烟（注册/�
 | 阶段 | 内容 | 状态 |
 | --- | --- | --- |
 | M0 | 工程底座、认证链路、数据模型、契约流水线、桌面骨架、安装与签名、CI | ✅ 已完成 |
-| M1 | 单聊会话、消息收发（WS）、`seq`/幂等、离线补拉、已读、桌面聊天界面 | 下一阶段 |
-| M2 | Bot 管理与会话绑定、OpenAI 兼容 Provider、流式回复、运行记录 | 计划 |
-| M3 | 群聊、附件、通知、限流、审计、自动更新 | 计划 |
-| M4 | RAG 知识库、工具调用/MCP、多 Bot 编排、Web/移动端复用 | 长期 |
+| M1 | 单聊会话、消息收发（WS）、`seq`/幂等、离线补拉、已读、桌面聊天界面 | 🚧 待开发（下一阶段，见 [TODO.md](TODO.md)） |
+| M2 | Bot 管理与会话绑定、OpenAI 兼容 Provider、流式回复、运行记录 | ⬜ 待开发（计划） |
+| M3 | 群聊、附件、通知、限流、审计、自动更新 | ⬜ 待开发（计划） |
+| M4 | RAG 知识库、工具调用/MCP、多 Bot 编排、Web/移动端复用 | ⬜ 待开发（长期） |
 
 ---
 
 ## 参与贡献
 
+- 待认领任务见 [TODO.md](TODO.md)（任务编号可直接用于 Issue / PR）；
 - 提交规范、分支策略、PR 与 CI 门禁见 [docs/collaboration.md](docs/collaboration.md)；
 - 架构相关决策请先提出 Issue 或补充 ADR；
 - 契约、数据库迁移属于高冲突区，修改前请先阅读协作规范。

@@ -2,6 +2,9 @@
 
 M0 已实现：首帧 auth、auth.ok、心跳 ping/pong、错误事件、连接注册/注销。
 M1 实现：message.send / message.read / typing.* 的业务分支与投递。
+
+TODO(M1-RT): 按仓库根目录 TODO.md 的「M1-RT · realtime 业务事件」实现业务分支、
+投递与错误码，并同步更新 WS 契约。
 """
 
 from __future__ import annotations

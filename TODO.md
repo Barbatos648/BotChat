@@ -1,0 +1,267 @@
+# BotChat 开发任务清单（TODO）
+
+> 面向所有贡献者的公开任务板：按 **里程碑 → 模块** 组织，每一项都可直接拆成 Issue / PR。
+> 完成一项就把 `- [ ]` 改成 `- [x]`；提交信息与 PR 描述请引用任务编号（如 `M1-MSG-2`）。
+>
+> 相关文档：[README 模块开发状态](README.md#模块开发状态) · [architecture §16.2 待实现](docs/architecture.md#162-待实现) ·
+> [collaboration §7 里程碑](docs/collaboration.md#7-里程碑) · [Definition of Done](docs/collaboration.md#9-definition-of-donepr-合并前)
+
+## 使用方式
+
+- **状态图例**：`- [ ]` 未开始 · `- [x]` 已完成；模块标题的 🚧 / ⬜ 表示「进行中 / 未开始」。
+- **任务编号**：`<里程碑>-<模块缩写>-<序号>`，例如 `M1-CONV-2`。
+- **认领**：在 Issue/PR 中注明任务编号；高冲突区（契约、迁移、`realtime`、`client-core`）建议先沟通再动手。
+- **完成标准**：默认遵循 [Definition of Done](docs/collaboration.md#9-definition-of-donepr-合并前)（测试、契约、迁移、文档齐备）。
+
+## 进度总览
+
+| 里程碑 | 模块 | 状态 |
+| --- | --- | --- |
+| M1 | conversations · messages · realtime（业务）· sync · client-core · 聊天界面 · e2e | 🚧 下一阶段 |
+| M2 | presence · bots · ai（流式）· 运行记录 · Bot 管理 UI | ⬜ 计划 |
+| M3 | 群聊 · 附件 · 通知 · usage · 限流/审计 · 自动更新/发布 | ⬜ 计划 |
+| M4 | 内容安全 · RAG · 工具调用/MCP · 多 Bot 编排 · Web/移动复用 | ⬜ 长期 |
+
+---
+
+## M1 · IM 主链路可跑通（🚧 下一阶段）
+
+目标：两个账号可以创建单聊、实时收发文本消息、断线重连后增量补拉不丢不重，桌面端可用。
+
+### M1-CONV · conversations 会话模块（🚧）
+
+- **路径**：`apps/server/app/modules/conversations/`（M0 已有模型）
+- **职责**：会话与成员管理、单聊去重、会话列表（置顶/未读/排序）
+- **依赖**：`users`、`core/principals`
+- **任务**：
+  - [ ] M1-CONV-1 实现 `repository.py`：会话创建/查询、成员读写、按用户查会话列表
+  - [ ] M1-CONV-2 实现 `service.py`：创建单聊（双方无会话时新建、已有则复用）、成员校验、置顶/免打扰
+  - [ ] M1-CONV-3 实现 `router.py`：`POST /conversations`、`GET /conversations`、`GET /conversations/{id}`、`PATCH /conversations/{id}`（置顶/免打扰）
+  - [ ] M1-CONV-4 会话列表聚合：最后一条消息、未读数（基于 `conversation_members.last_read_seq`）
+  - [ ] M1-CONV-5 `schemas.py` 输出契约并重新生成 OpenAPI 类型（`pnpm contracts`）
+  - [ ] M1-CONV-6 单元 + 集成测试（两账号建单聊、重复创建复用、非成员访问 403）
+- **验收**：两账号可建单聊并出现在双方列表；重复创建返回同一会话；非成员无法读写。
+
+### M1-MSG · messages 消息模块（🚧）
+
+- **路径**：`apps/server/app/modules/messages/`（M0 已有模型）
+- **职责**：消息写入、`seq` 分配、幂等、历史分页、已读游标
+- **依赖**：`conversations`
+- **任务**：
+  - [ ] M1-MSG-1 `service.send`：事务内校验成员 → 分配 `conversations.last_seq + 1` → 写消息 → 更新 `last_message_at`
+  - [ ] M1-MSG-2 `client_msg_id` 幂等：重复发送只入库一次并返回原消息（并发由唯一索引兜底）
+  - [ ] M1-MSG-3 历史分页：`GET /conversations/{id}/messages?before_seq=&after_seq=&limit=`
+  - [ ] M1-MSG-4 已读：更新 `conversation_members.last_read_seq`，返回会话未读数
+  - [ ] M1-MSG-5 消息领域事件（`message.created` / `message.read`）供 `realtime` 与 `sync` 消费
+  - [ ] M1-MSG-6 测试：seq 连续无空洞、幂等、分页边界、未成员 403
+- **验收**：重复 `client_msg_id` 只入库一次；同一会话 `seq` 连续唯一；分页不重不漏。
+
+### M1-RT · realtime 业务事件（🚧）
+
+- **路径**：`apps/server/app/modules/realtime/`（M0 已完成契约 + 鉴权/心跳）
+- **职责**：`message.send` / `message.read` / `typing.*` 的业务分支与投递
+- **依赖**：`messages`、`conversations`
+- **任务**：
+  - [ ] M1-RT-1 `message.send` 分支：鉴权 → 校验成员 → 调 `messages.service.send` → 回执 `message.ack` → 投递 `message.created`
+  - [ ] M1-RT-2 `message.read` 分支：更新已读游标并广播 `message.read`
+  - [ ] M1-RT-3 `typing.start/stop` 分支：限流、仅投递给会话其他成员、不落库
+  - [ ] M1-RT-4 统一错误事件与错误码（非成员、会话不存在、频率限制、`NOT_IMPLEMENTED` 清理）
+  - [ ] M1-RT-5 更新 `contracts/ws-events.v1.json` 与生成类型；补 WS 集成测试
+- **验收**：在线成员实时收到消息；非成员被拒绝；未知事件返回明确错误码。
+
+### M1-SYNC · sync 增量同步模块（🚧，新增）
+
+- **路径**：`apps/server/app/modules/sync/`（M1 新建）
+- **职责**：会话级/全局增量游标与离线补拉
+- **依赖**：`conversations`、`messages`
+- **任务**：
+  - [ ] M1-SYNC-1 定义同步状态：各会话 `last_seq`、未读、`server_time`
+  - [ ] M1-SYNC-2 `GET /sync/state`：返回会话列表游标（版本号/时间戳）
+  - [ ] M1-SYNC-3 `GET /sync/after?cursor=`：返回游标之后的会话变更与消息，分页上限保护
+  - [ ] M1-SYNC-4 与 `conversation_members.last_read_seq` 对齐，保证重复拉取幂等
+  - [ ] M1-SYNC-5 测试：断线后补拉不丢不重、游标过期返回全量策略
+- **验收**：断线重连补拉不丢不重；冷启动可先展示本地缓存再增量同步。
+
+### M1-UI · 桌面聊天界面（🚧）
+
+- **路径**：`apps/desktop/src/`（`pages/chat`、`features/*`）
+- **职责**：会话列表、消息流、输入框、发送状态、本地缓存、断线重连
+- **依赖**：M1-CONV/MSG/RT/SYNC 契约（可 mock 并行）
+- **任务**：
+  - [ ] M1-UI-1 会话列表：置顶、未读数、最后一条消息、选中态；空状态与错误重试
+  - [ ] M1-UI-2 消息流：历史分页加载、按 `seq` 排序去重、自动滚底、消息状态（发送中/失败重试）
+  - [ ] M1-UI-3 输入框：Enter 发送 / Shift+Enter 换行、字数限制、发送失败重试
+  - [ ] M1-UI-4 本地缓存：会话与最近消息（localStorage/IndexedDB 抽象），冷启动先展示缓存
+  - [ ] M1-UI-5 401 自动刷新：access token 过期时用 refresh token 静默续期并重放请求
+  - [ ] M1-UI-6 连接状态：在线/离线/重连中提示；断线期间发送进 outbox
+  - [ ] M1-UI-7 组件测试（vitest）：消息去重、发送状态、缓存读写
+- **验收**：两账号可实时聊天；冷启动先显示本地历史再同步；断线重连不丢消息。
+
+### M1-CC · client-core 同步内核（🚧）
+
+- **路径**：`packages/client-core/src/`（M0 已有 WS 内核骨架）
+- **职责**：平台无关的连接、重连、同步与 outbox
+- **任务**：
+  - [ ] M1-CC-1 连接状态机：connecting / connected / reconnecting / offline，指数退避重连
+  - [ ] M1-CC-2 同步器：应用 `sync/state` 与会话游标，串行应用增量
+  - [ ] M1-CC-3 outbox：离线消息排队、重连后按序发送、失败重试与去重
+  - [ ] M1-CC-4 消息缓存抽象（注入存储实现，桌面 localStorage/IndexedDB）
+  - [ ] M1-CC-5 单元测试：重连、乱序、重复事件、outbox 幂等
+- **验收**：断网/恢复场景下消息最终一致；核心逻辑可脱离 UI 测试。
+
+### M1-E2E · 端到端链路（🚧）
+
+- **路径**：`apps/server/tests/e2e/`、`scripts/smoke.mjs`
+- **任务**：
+  - [ ] M1-E2E-1 脚本化链路：注册两账号 → 建单聊 → 发消息 → 收 WS 事件 → 断线重连补拉
+  - [ ] M1-E2E-2 纳入 CI，失败输出可定位日志（`request_id` / `conversation_id` / `seq`）
+  - [ ] M1-E2E-3 更新 `scripts/smoke.mjs` 与文档
+- **验收**：`登录→建会话→发消息→收事件→补拉` 全链路测试在 CI 通过。
+
+---
+
+## M2 · Bot/AI 流式接入（⬜ 计划，依赖 M1）
+
+目标：会话内可添加 Bot，发送消息即刻触发 AI 流式回复，取消/失败行为明确。
+
+### M2-PRES · presence 在线状态（⬜）
+
+- **路径**：`apps/server/app/modules/presence/`（新建）
+- **任务**：
+  - [ ] M2-PRES-1 在线状态存储（Redis 优先，降级内存）与 TTL 心跳续期
+  - [ ] M2-PRES-2 `presence.update` 事件广播（仅会话相关成员）
+  - [ ] M2-PRES-3 查询接口：`GET /users/{id}/presence`、会话成员在线状态
+  - [ ] M2-PRES-4 测试：多实例下状态一致性（Redis）、断线后过期
+- **验收**：在线/离线状态准确，输入中状态实时但可限流。
+
+### M2-BOT · bots 模块（⬜）
+
+- **路径**：`apps/server/app/modules/bots/`（新建）
+- **任务**：
+  - [ ] M2-BOT-1 Bot CRUD：名称、头像、模型、System Prompt、采样参数、启用状态
+  - [ ] M2-BOT-2 会话绑定/解绑 Bot（作为 `principal_type=bot` 的成员）
+  - [ ] M2-BOT-3 触发策略：`@bot`、全部消息、指令 `/`；防自触发/循环触发
+  - [ ] M2-BOT-4 Bot 管理 REST + 契约导出与生成
+  - [ ] M2-BOT-5 测试：权限（仅本人 Bot）、绑定、触发去重
+- **验收**：会话内可添加/移除 Bot，能按策略触发回复。
+
+### M2-AI · ai 模块（⬜）
+
+- **路径**：`apps/server/app/modules/ai/`（新建）
+- **任务**：
+  - [ ] M2-AI-1 Provider 抽象 + OpenAI 兼容实现（DeepSeek/Qwen/OpenAI/vLLM）；Ollama 兜底
+  - [ ] M2-AI-2 上下文组装：最近 N 条消息 + System Prompt + 上下文窗口裁剪
+  - [ ] M2-AI-3 流式 runner：token 经临时草稿通道推送，定稿一次性入库并分配 `seq`
+  - [ ] M2-AI-4 超时 / 取消 / 断流：定稿规则与部分内容保留
+  - [ ] M2-AI-5 错误码与重试：鉴权失败、限流、超时、内容为空
+  - [ ] M2-AI-6 测试：mock Provider 的流式/取消/错误路径
+- **验收**：首 token 延迟可观测（< 3s 视网络）；取消后内容保留；流式过程无重复气泡。
+
+### M2-RUN · 运行记录与任务队列（⬜）
+
+- **路径**：`apps/server/app/modules/ai/`（`ai_runs` 表）+ `core/queue` worker
+- **任务**：
+  - [ ] M2-RUN-1 `ai_runs` 模型与迁移：run_id、provider/model、耗时、token 用量、错误码、状态
+  - [ ] M2-RUN-2 TaskQueue 接口 + 内联实现 + 独立 worker 入口（关闭 worker 时 API 不阻塞）
+  - [ ] M2-RUN-3 失败可重试：重试次数上限、失败事件推送到客户端
+  - [ ] M2-RUN-4 查询接口：`GET /ai/runs/{id}`、会话内运行记录
+- **验收**：每次回复有运行记录；失败前端可重试且可定位 run_id。
+
+### M2-UI · Bot 管理 / 流式 UI（⬜）
+
+- **任务**：
+  - [ ] M2-UI-1 Bot 列表与配置页（模型、Prompt、采样参数、测试连接）
+  - [ ] M2-UI-2 会话内绑定 Bot 入口与 Bot 成员标识
+  - [ ] M2-UI-3 流式草稿气泡（无闪烁、无重复气泡、取消按钮）
+  - [ ] M2-UI-4 运行失败展示与重试；`run_id` 便于排查
+  - [ ] M2-UI-5 组件测试与手动验证清单
+- **验收**：Bot 配置可保存并生效；流式回复体验流畅。
+
+---
+
+## M3 · 可用性加固与发布（⬜ 计划）
+
+### M3-GROUP · 群聊（⬜）
+
+- [ ] M3-GROUP-1 群会话创建、成员邀请/移除、群主/管理员角色校验
+- [ ] M3-GROUP-2 群消息广播、成员事件（`conversation.member.*`）契约与实现
+- [ ] M3-GROUP-3 群公告/群名/头像（`metadata` 扩展）
+- [ ] M3-GROUP-4 测试：权限矩阵、成员变更后的历史可见性
+
+### M3-FILES · 附件（⬜）
+
+- [ ] M3-FILES-1 存储抽象实现（本地磁盘，预留 S3/OSS）与上传会话
+- [ ] M3-FILES-2 上传/下载 REST + 配额与大小限制 + 图片缩略图（可选）
+- [ ] M3-FILES-3 消息附件类型契约与前端上传 UI（拖拽/粘贴/进度）
+- [ ] M3-FILES-4 测试：越权下载、大小限制、断点续传（可选）
+
+### M3-NOTIFY · 通知（⬜）
+
+- [ ] M3-NOTIFY-1 未读聚合接口与 `notification.*` 事件
+- [ ] M3-NOTIFY-2 桌面系统通知（Tauri notification 插件）+ 免打扰/静音生效
+- [ ] M3-NOTIFY-3 托盘未读角标与点击跳转
+
+### M3-USAGE · 用量与配额（⬜）
+
+- [ ] M3-USAGE-1 token 计量（按 Bot/用户/会话维度）与 `usage` 表
+- [ ] M3-USAGE-2 配额校验与超限错误码；管理端查询接口
+- [ ] M3-USAGE-3 前端展示用量与剩余额度
+
+### M3-OPS · 限流、审计与 outbox（⬜）
+
+- [ ] M3-OPS-1 REST/WS 限流（Redis 令牌桶，降级内存）与 `429` 契约
+- [ ] M3-OPS-2 审计日志（登录、Bot 配置、消息撤回等敏感操作）
+- [ ] M3-OPS-3 outbox/事件可靠性：投递失败重试与死信记录
+- [ ] M3-OPS-4 测试：限流边界、审计字段完整性
+
+### M3-RELEASE · 自动更新与发布（⬜）
+
+- [ ] M3-RELEASE-1 Tauri 自动更新（签名 + 更新源）与回滚策略
+- [ ] M3-RELEASE-2 内测/正式分包、版本号与发布检查清单自动化
+- [ ] M3-RELEASE-3 CI 出包完善（MSI/NSIS、签名证书 secrets、Release 草稿）
+- [ ] M3-RELEASE-4 监控与日志采集（服务端结构化日志、桌面崩溃日志上报可选）
+
+---
+
+## M4 · 智能增强（⬜ 长期，按需）
+
+### M4-MOD · 内容安全（⬜）
+
+- [ ] M4-MOD-1 消息内容审核钩子（同步/异步策略可配）
+- [ ] M4-MOD-2 违规处理：拦截/告警/封禁与审计联动
+
+### M4-RAG · 知识库（⬜）
+
+- [ ] M4-RAG-1 文档导入、切片、向量化与检索接口
+- [ ] M4-RAG-2 会话上下文与检索结果融合（引用来源）
+- [ ] M4-RAG-3 管理界面与索引重建
+
+### M4-TOOLS · 工具调用 / MCP（⬜）
+
+- [ ] M4-TOOLS-1 工具注册表与 JSON Schema 参数校验
+- [ ] M4-TOOLS-2 Function Calling 循环、超时/权限/审计
+- [ ] M4-TOOLS-3 MCP 客户端与外部工具接入示例
+
+### M4-ORCH · 多 Bot 编排（⬜）
+
+- [ ] M4-ORCH-1 会话内多 Bot 路由（@ 指定、角色分工）
+- [ ] M4-ORCH-2 串行/并行调用与结果汇总
+- [ ] M4-ORCH-3 编排模板与可观测性（每步 run 记录）
+
+### M4-MULTI · 多端复用（⬜）
+
+- [ ] M4-MULTI-1 `client-core` 抽出 Web 适配，验证浏览器端可用
+- [ ] M4-MULTI-2 移动端壳评估（Tauri 移动 / 原生）
+- [ ] M4-MULTI-3 多端登录策略与设备管理（当前为单端登录）
+
+---
+
+## 工程与质量（跨模块）
+
+- [ ] X-CONTRACT-1 每次协议变更同步更新 `contracts/`、生成类型与 `docs/protocol.md`
+- [ ] X-CONTRACT-2 契约兼容性检查（新增字段/事件向后兼容，破坏性变更走版本化）
+- [ ] X-MIGRATION-1 迁移可 `upgrade` / `downgrade`，CI 校验 `alembic check` 无漂移
+- [ ] X-TEST-1 关键链路补集成/e2e；桌面 UI 改动附截图
+- [ ] X-OBS-1 结构化日志补齐 `request_id` / `conversation_id` / `run_id` 关联
+- [ ] X-DOCS-1 功能完成时同步 README 模块状态、architecture §16 与本清单勾选
+- [ ] X-SEC-1 安全基线复查：鉴权、越权、限流、敏感字段日志脱敏
