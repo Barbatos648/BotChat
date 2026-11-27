@@ -13,17 +13,31 @@
 //! 3. **`--reset-webview-data` 修复参数**：删除 `%LOCALAPPDATA%\com.botchat.desktop`
 //!    下的 WebView2 用户数据后重新启动，用于修复数据目录损坏/权限错乱导致的
 //!    "只有管理员能启动"或 `0x800700AA` 问题。
+//! 4. **管理员启动自愈**：若某次以管理员权限启动（常见于 MSI 安装后勾选"运行"、
+//!    右键"以管理员身份运行"），WebView2 数据目录会归管理员所有，之后普通权限
+//!    启动会失败。启动时检测到管理员令牌会先把数据目录 ACL 重置为继承当前用户，
+//!    从根上避免"只有管理员能启动"的循环。
 
 #[cfg(windows)]
 mod windows_support {
     use std::ffi::{c_void, OsStr};
     use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::process::CommandExt;
+    use std::path::Path;
 
     type Handle = *mut c_void;
     const ERROR_ALREADY_EXISTS: u32 = 183;
     const MB_OK: u32 = 0x0000_0000;
     const MB_ICONERROR: u32 = 0x0000_0010;
     const MB_ICONINFORMATION: u32 = 0x0000_0040;
+    const TOKEN_QUERY: u32 = 0x0008;
+    const TOKEN_ELEVATION_CLASS: u32 = 20;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    #[repr(C)]
+    struct TokenElevation {
+        token_is_elevated: u32,
+    }
 
     #[link(name = "kernel32")]
     extern "system" {
@@ -35,6 +49,19 @@ mod windows_support {
         fn GetLastError() -> u32;
         fn SetLastError(error_code: u32);
         fn CloseHandle(handle: Handle) -> i32;
+        fn GetCurrentProcess() -> Handle;
+    }
+
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn OpenProcessToken(process: Handle, desired_access: u32, token: *mut Handle) -> i32;
+        fn GetTokenInformation(
+            token: Handle,
+            token_information_class: u32,
+            token_information: *mut c_void,
+            token_information_length: u32,
+            return_length: *mut u32,
+        ) -> i32;
     }
 
     #[link(name = "user32")]
@@ -109,6 +136,76 @@ mod windows_support {
             );
         }
     }
+
+    /// 当前进程是否以管理员权限运行（读取 TokenElevation）。
+    pub fn is_process_elevated() -> bool {
+        unsafe {
+            let mut token: Handle = std::ptr::null_mut();
+            if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+                return false;
+            }
+            let mut elevation = TokenElevation {
+                token_is_elevated: 0,
+            };
+            let mut returned: u32 = 0;
+            let ok = GetTokenInformation(
+                token,
+                TOKEN_ELEVATION_CLASS,
+                (&mut elevation as *mut TokenElevation).cast::<c_void>(),
+                std::mem::size_of::<TokenElevation>() as u32,
+                &mut returned,
+            );
+            CloseHandle(token);
+            ok != 0 && elevation.token_is_elevated != 0
+        }
+    }
+
+    /// 重置 WebView2 用户数据目录的 ACL：恢复继承（当前用户获得完全控制）并设置所有者。
+    ///
+    /// 仅在管理员令牌下调用（普通权限无法修改他人拥有的目录 ACL）。
+    pub fn heal_webview_data_permissions(dir: &Path) -> Result<String, String> {
+        let user = match std::env::var("USERDOMAIN") {
+            Ok(domain) if !domain.is_empty() => {
+                format!("{domain}\\{}", std::env::var("USERNAME").unwrap_or_default())
+            }
+            _ => std::env::var("USERNAME").unwrap_or_default(),
+        };
+        if user.is_empty() {
+            return Err("无法确定当前用户名".to_string());
+        }
+
+        // 1) 恢复为继承父目录 ACL：%LOCALAPPDATA% 已授予当前用户完全控制，可去掉管理员专属 ACL
+        let reset = run_icacls(&[dir.as_os_str(), OsStr::new("/reset"), OsStr::new("/T"), OsStr::new("/C"), OsStr::new("/Q")])?;
+        // 2) 把所有者改为当前用户，避免之后普通权限再次无法写入
+        let owner = run_icacls(&[
+            dir.as_os_str(),
+            OsStr::new("/setowner"),
+            OsStr::new(&user),
+            OsStr::new("/T"),
+            OsStr::new("/C"),
+            OsStr::new("/Q"),
+        ])?;
+
+        Ok(format!("reset: {reset}; setowner: {owner}"))
+    }
+
+    fn run_icacls(args: &[&OsStr]) -> Result<String, String> {
+        let output = std::process::Command::new("icacls")
+            .args(args)
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|error| format!("无法执行 icacls: {error}"))?;
+        let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if output.status.success() {
+            Ok(if stdout.is_empty() { "ok".to_string() } else { stdout })
+        } else {
+            Err(format!(
+                "icacls 失败（{}）：{}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr).trim()
+            ))
+        }
+    }
 }
 
 /// WebView2 用户数据目录（与 tauri.conf.json 的 identifier 对应）。
@@ -150,13 +247,13 @@ fn write_startup_log(message: &str) -> String {
     format!("日志写入失败（{last_error}）")
 }
 
-/// 统一处理启动失败：日志 + 控制台 + 弹窗。
+/// 启动失败时的提示：把管理员启动导致的数据目录权限问题放到显眼位置。
 fn report_startup_failure(message: &str) {
     let hint = [
         "常见原因：",
         "1) 已有另一个 BotChat 实例在运行（同一 WebView2 数据目录只允许一个实例）；",
         "2) 上次异常退出残留了 WebView2 进程（任务管理器结束 BotChat / msedgewebview2 后重试）；",
-        "3) WebView2 用户数据目录损坏或被高权限进程占用（运行 botchat-desktop.exe --reset-webview-data 后重试）；",
+        "3) 之前用管理员权限启动过，导致 WebView2 数据目录归管理员所有（管理员运行 scripts/fix-webview-permission.ps1，或删除 %LOCALAPPDATA%\\com.botchat.desktop 后普通权限启动）；",
         "4) WebView2 Runtime 异常（在「应用和功能」中修复/重装 Microsoft Edge WebView2 Runtime）。",
     ]
     .join("\n");
@@ -165,6 +262,42 @@ fn report_startup_failure(message: &str) {
     eprintln!("{full}");
     #[cfg(windows)]
     windows_support::show_error(&full);
+}
+
+/// 管理员权限启动时自愈：把 WebView2 数据目录 ACL 恢复为当前用户所有。
+///
+/// 背景：若第一次启动是管理员令牌（MSI 安装后勾选"运行"、右键"以管理员身份运行"），
+/// `%LOCALAPPDATA%\com.botchat.desktop` 会归管理员所有；之后普通权限启动无法写入，
+/// 表现为"只有管理员能启动"。此处在创建 WebView2 之前修复目录权限。
+#[cfg(windows)]
+fn handle_elevated_startup() {
+    if !windows_support::is_process_elevated() {
+        return;
+    }
+    eprintln!("[BotChat] 检测到以管理员权限启动");
+    let Some(dir) = webview_data_dir() else {
+        return;
+    };
+    let _ = std::fs::create_dir_all(&dir);
+    match windows_support::heal_webview_data_permissions(&dir) {
+        Ok(detail) => {
+            eprintln!("[BotChat] WebView2 数据目录权限已修复: {detail}");
+            windows_support::show_info(
+                "检测到 BotChat 以「管理员权限」启动。\n\n\
+                 已自动把 WebView2 数据目录权限恢复为当前用户，避免之后普通权限无法启动。\n\n\
+                 建议：关闭 BotChat 后，用普通双击启动；日常不要以管理员身份运行。",
+            );
+        }
+        Err(error) => {
+            eprintln!("[BotChat] WebView2 数据目录权限修复失败: {error}");
+            windows_support::show_error(&format!(
+                "检测到 BotChat 以「管理员权限」启动，但自动修复 WebView2 数据目录权限失败：\n{error}\n\n\
+                 请以管理员运行仓库脚本 scripts/fix-webview-permission.ps1，\n\
+                 或手动删除以下目录后用普通权限启动：\n{}",
+                dir.display()
+            ));
+        }
+    }
 }
 
 /// 处理 `--reset-webview-data`：删除 WebView2 用户数据目录（不影响服务端数据）。
@@ -203,6 +336,10 @@ pub fn run() {
     if reset_webview_data_if_requested() {
         // 重置后继续正常启动
     }
+
+    // 0.5) 管理员启动自愈：避免 WebView2 数据目录被管理员独占后普通权限无法启动
+    #[cfg(windows)]
+    handle_elevated_startup();
 
     // 1) 单实例保护：已安装版与便携版共用同一 WebView2 数据目录，同时启动必崩。
     //    guard 必须绑定在 run() 作用域内、存活到进程结束。

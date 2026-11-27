@@ -27,7 +27,8 @@
 - 签名验证：`Get-AuthenticodeSignature` → `Status = Valid`（自签名示例发布者为 `CN=BotChat Dev, O=BotChat`）
 - 构建产物不入库；CI 通过 Artifacts 分发（见 §2）。
 - 版本演进：单实例保护、启动失败日志（`%LOCALAPPDATA%\BotChat\startup-error.log`）、`--reset-webview-data` 修复参数、
-  代码签名流水线、安装器前置处理（WebView2 自动安装、关闭运行中实例、中文界面）。
+  代码签名流水线、安装器前置处理（WebView2 自动安装、关闭运行中实例、中文界面）、
+  v0.1.5 起管理员权限启动时自动修复 WebView2 数据目录权限（避免"只有管理员能启动"循环）。
 
 ---
 
@@ -118,7 +119,7 @@ powershell -ExecutionPolicy Bypass -File scripts/sign-windows.ps1 -PfxPath .cach
 | VC++ 运行库 | Rust 静态链接 CRT（`bundleVCRuntime: false`） | 无需安装 VC++ Redistributable |
 | 安装语言 | 中文/英文（跟随系统） | 无 |
 | 用户数据 | 卸载默认保留 `%LOCALAPPDATA%` 数据 | 彻底清理需手动删除 |
-| 启动失败恢复 | `botchat-desktop.exe --reset-webview-data` | 仅异常时需要 |
+| 启动失败恢复 | `botchat-desktop.exe --reset-webview-data`；v0.1.5+ 管理员启动时自动修复数据目录权限 | 仅异常时需要 |
 
 相关文件：`apps/desktop/src-tauri/windows/installer-hooks.nsh`（NSIS 钩子）、
 `apps/desktop/src-tauri/tauri.conf.json`（`webviewInstallMode` / `nsis.installerHooks` / `languages`）。
@@ -327,7 +328,8 @@ powershell -ExecutionPolicy Bypass -File scripts/build-desktop.ps1
 | 双击 exe/安装包弹 UAC"是否允许更改" | MSI 是机器级安装；NSIS 便携版不应弹 | 改用 NSIS setup.exe 或便携 exe（均不需要管理员） |
 | 双击没反应/闪退 | v0.1.1 前无提示；旧版会因 WebView2 数据目录被占用静默崩溃 | 升级 v0.1.1+，看弹窗与 `%LOCALAPPDATA%\BotChat\startup-error.log`；结束残留 BotChat/msedgewebview2 进程 |
 | 提示"BotChat 已经在运行"但看不到窗口 | 上个实例残留或窗口卡住 | 任务管理器结束 BotChat 进程后重开 |
-| **只有管理员身份才能启动**（普通双击失败） | 曾用管理员启动导致 WebView2 数据目录归管理员所有 | 管理员执行 `scripts/fix-webview-permission.ps1` 后**普通双击**启动；或 `--reset-webview-data` |
+| **只有管理员身份才能启动**（普通双击失败） | 曾用管理员启动（如 MSI 安装完成后勾选"运行"、右键"以管理员身份运行"）导致 WebView2 数据目录归管理员所有 | v0.1.5+ 自动修复：以管理员启动一次会重置目录权限，之后**普通双击**即可；旧版用管理员执行 `scripts/fix-webview-permission.ps1`，或删除 `%LOCALAPPDATA%\com.botchat.desktop` 后普通启动。**以后不要用管理员运行** |
+| 在其他电脑上无法启动，不知道原因 | 环境差异（WebView2 缺失、数据目录权限、SmartScreen/安全策略等） | 在目标电脑用**普通权限**运行：`powershell -ExecutionPolicy Bypass -File scripts/collect-startup-diagnostics.ps1`，把桌面生成的 `BotChat-diagnostics.txt` 反馈 |
 | 报 `0x800700AA 请求的资源在使用中` | 另一个实例/残留 WebView2 占用同一数据目录 | 结束 BotChat/msedgewebview2 进程；确保只运行一个实例；必要时 `--reset-webview-data` |
 | 报 `拒绝访问 (os error 5)`（启动时） | WebView2 数据目录不可写（权限/系统策略） | 管理员执行修复脚本重置目录并交还当前用户；不要用管理员运行应用 |
 | `rustc ... is not applicable to the 'stable-...-msvc' toolchain` | MSVC 工具链组件缺失/损坏 | `rustup toolchain uninstall stable-x86_64-pc-windows-msvc` 后按 §1.1 重装 |
