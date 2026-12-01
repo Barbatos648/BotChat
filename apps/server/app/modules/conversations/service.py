@@ -20,6 +20,7 @@ from app.modules.conversations.schemas import (
     ConversationListOut,
     ConversationOut,
     ConversationUpdateRequest,
+    LastMessageOut,
     MemberOut,
     ReadStateOut,
 )
@@ -38,7 +39,14 @@ class ConversationService:
     # ----------------------------------------------------------------- 查询
     async def list_for_user(self, user: User) -> ConversationListOut:
         rows = await self._repo.list_for_principal("user", user.id)
-        items = [self._to_out(conversation, member) for conversation, member in rows]
+        # 列表聚合：一次查询取回所有会话的最后一条消息（避免 N+1）
+        last_messages = await self._repo.last_messages(
+            [conversation.id for conversation, _ in rows]
+        )
+        items = [
+            self._to_out(conversation, member, last_messages.get(conversation.id))
+            for conversation, member in rows
+        ]
         items.sort(key=lambda item: item.pinned, reverse=True)  # 置顶优先，其余保持时间序
         return ConversationListOut(items=items, total=len(items))
 
@@ -46,7 +54,8 @@ class ConversationService:
         conversation, member = await self.require_member(
             user=user, conversation_id=conversation_id, action="conversation.read"
         )
-        return self._to_out(conversation, member)
+        last = await self._repo.last_messages([conversation.id])
+        return self._to_out(conversation, member, last.get(conversation.id))
 
     async def get_members_for_user(
         self, *, user: User, conversation_id: uuid.UUID
@@ -240,7 +249,11 @@ class ConversationService:
         return conversation, member
 
     @staticmethod
-    def _to_out(conversation: Conversation, member: ConversationMember) -> ConversationOut:
+    def _to_out(
+        conversation: Conversation,
+        member: ConversationMember,
+        last_message: object | None = None,
+    ) -> ConversationOut:
         now = datetime.now(UTC)
         return ConversationOut(
             id=conversation.id,
@@ -256,4 +269,7 @@ class ConversationService:
             my_role=member.role,
             pinned=member.pinned_at is not None,
             muted=member.muted_until is not None and member.muted_until > now,
+            last_message=(
+                LastMessageOut.model_validate(last_message) if last_message is not None else None
+            ),
         )

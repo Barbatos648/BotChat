@@ -10,9 +10,10 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Query, status
+from fastapi import APIRouter, Body, Path, Query, status
 
 from app.api.deps import CurrentUserDep
+from app.modules.conversations import ReadStateOut
 from app.modules.messages.deps import MessageServiceDep
 from app.modules.messages.schemas import (
     MessageOut,
@@ -74,3 +75,17 @@ async def recall_message(
     service: MessageServiceDep,
 ) -> MessageOut:
     return await service.recall(user=user, message_id=message_id)
+
+
+@router.post(
+    "/conversations/{conversation_id}/read",
+    response_model=ReadStateOut,
+    summary="更新已读游标（只前进）并广播 message.read",
+)
+async def mark_read(
+    conversation_id: ConversationId,
+    user: CurrentUserDep,
+    service: MessageServiceDep,
+    seq: Annotated[int, Body(embed=True, ge=0, description="已读到的 seq")],
+) -> ReadStateOut:
+    return await service.mark_read(user=user, conversation_id=conversation_id, seq=seq)

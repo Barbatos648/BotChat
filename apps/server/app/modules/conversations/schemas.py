@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -64,6 +64,24 @@ class MemberOut(BaseModel):
     left_at: datetime | None = None
 
 
+class LastMessageOut(BaseModel):
+    """会话列表里的"最后一条消息"摘要。
+
+    正文仍是端到端加密信封（客户端自行解密），服务端只做透传。
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    seq: int
+    sender_type: str
+    sender_id: uuid.UUID
+    kind: str
+    content: dict[str, Any]
+    status: str
+    created_at: datetime
+
+
 class ConversationOut(BaseModel):
     """会话详情；`unread` / `pinned` / `muted` / `my_role` 是"当前用户视角"。"""
 
@@ -82,6 +100,7 @@ class ConversationOut(BaseModel):
     my_role: str = "member"
     pinned: bool = False
     muted: bool = False
+    last_message: LastMessageOut | None = None
 
 
 class ConversationListOut(BaseModel):
