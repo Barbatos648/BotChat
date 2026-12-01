@@ -1,11 +1,11 @@
-"""一条命令验收「登录 / 权限 / 会话管理 / 内容管理 + 端到端加密存储」。
+"""M1 服务端验收：登录 / 权限 / 会话管理 / 消息 + 端到端加密存储。
 
 用法（在工程根目录）：
-    .\\验证-我的部分.cmd
+    .\\scripts\\verify-m1-acceptance.cmd
 
 它做什么：
-1. 用 apps/server/.venv 起一个临时 FastAPI（SQLite 临时库，端口 8010，不碰你的开发库）
-2. 跑 16 项真实 HTTP 断言（注册、公钥、建会话幂等、发消息、seq、幂等、分页、
+1. 用 apps/server/.venv 起一个临时 FastAPI（SQLite 临时库，端口 8010，不碰开发库）
+2. 跑一组真实 HTTP 断言（注册、公钥、建会话幂等、发消息、seq、幂等、分页、
    非成员 403、已读、明文被拒、撤回清空、库里搜不到明文）
 3. 打印 PASS/FAIL 表格与结论，最后自动关服务、删临时库
 
@@ -166,7 +166,7 @@ def main() -> int:
             {"public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE" + "A" * 40, "algorithm": "P-256"},
             bob_token,
         )
-        check("Bob 上报本机公钥", status == 200, f"HTTP {status}")
+        check("Bob 上报设备公钥", status == 200, f"HTTP {status}")
 
         status, payload = api("GET", f"/api/v1/users/{bob_id}/public-key", token=alice_token)
         check("Alice 能取到 Bob 公钥（用于加密）", status == 200 and payload.get("algorithm") == "P-256")

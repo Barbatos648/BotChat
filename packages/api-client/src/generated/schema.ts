@@ -204,7 +204,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 上报本机公钥（私钥永不提交） */
+        /** 上报当前设备公钥（私钥永不提交） */
         put: operations["update_public_key_api_v1_me_public_key_put"];
         post?: never;
         delete?: never;
@@ -669,7 +669,7 @@ export interface components {
         };
         /**
          * UpdatePublicKeyRequest
-         * @description 上报本机公钥（用于别人给你发加密消息）。私钥绝不提交到服务端。
+         * @description 上报当前设备公钥（用于别人给你发加密消息）。私钥绝不提交到服务端。
          */
         UpdatePublicKeyRequest: {
             /**

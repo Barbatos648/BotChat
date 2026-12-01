@@ -58,7 +58,7 @@ apps/desktop/dist/
 artifacts/
 deploy/data/
 
-# ---------- 本机环境补充（个人本地，不入库） ----------
+# ---------- 构建/运行产物补充（不入库） ----------
 apps/server/.venv312/
 apps/server/.venv*/
 apps/gateway/target/

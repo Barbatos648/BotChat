@@ -37,7 +37,7 @@ async def get_me(user: CurrentUserDep) -> UserOut:
 @router.put(
     "/me/public-key",
     response_model=PublicKeyOut,
-    summary="上报本机公钥（私钥永不提交）",
+    summary="上报当前设备公钥（私钥永不提交）",
 )
 async def update_public_key(
     payload: UpdatePublicKeyRequest,

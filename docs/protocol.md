@@ -83,6 +83,10 @@ Authorization: Bearer <access_token>
 | `sync.request` | `{ conversation_cursors: [{conversation_id, after_seq}] }` | 可选：请求服务端通过 WS 补推（默认走 REST 补拉） |
 | `ping` | `{ nonce }` | 心跳 |
 
+> ⚠️ **E2EE 说明（M1）**：REST 消息接口已要求 `content` 使用客户端加密信封（见
+> [data-model.md](data-model.md) §8）；**WS 契约仍为 v1 明文 `TextContent`**，属于 `M1-RT-5`
+> 待同步项——在 WS 契约更新前，E2EE 只对「落库 / REST 返回」生效。
+
 `message.send` 的 `content` 按 `kind` 区分，v1 仅定义文本：
 
 ```json
@@ -116,6 +120,8 @@ Authorization: Bearer <access_token>
 | `error` | `{ code, message, retryable, retry_after_ms?, detail?, reply_to? }` | 统一错误 |
 | `pong` | `{ nonce }` | 心跳回应 |
 
+> 说明：上例为契约 v1 的明文形态；实际存储与 REST 返回的 `content` 已是 E2EE 密文信封
+> （见 [data-model.md](data-model.md) §8），WS 事件字段将在 `M1-RT-5` 后同步切换。
 ### 5.1 消息对象（`message`）
 
 ```json

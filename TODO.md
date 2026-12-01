@@ -17,14 +17,14 @@
 
 | 里程碑 | 模块 | 状态 |
 | --- | --- | --- |
-| M1 | conversations · messages · realtime（业务）· sync · client-core · 聊天界面 · e2e | 🚧 下一阶段 |
+| M1 | conversations ✅ · messages ✅ · realtime（业务）/ sync / client-core / 聊天界面 / e2e | 🚧 服务端已完成，其余进行中 |
 | M2 | presence · bots · ai（流式）· 运行记录 · Bot 管理 UI | ⬜ 计划 |
 | M3 | 群聊 · 附件 · 通知 · usage · 限流/审计 · 自动更新/发布 | ⬜ 计划 |
 | M4 | 内容安全 · RAG · 工具调用/MCP · 多 Bot 编排 · Web/移动复用 | ⬜ 长期 |
 
 ---
 
-## M1 · IM 主链路可跑通（🚧 下一阶段）
+## M1 · IM 主链路可跑通（🚧 进行中：服务端完成，WS/同步/桌面待做）
 
 目标：两个账号可以创建单聊、实时收发文本消息、断线重连后增量补拉不丢不重，桌面端可用。
 
@@ -41,12 +41,10 @@
   - [x] M1-CONV-5 `schemas.py` 输出契约并重新生成 OpenAPI 类型（`pnpm contracts`）
   - [x] M1-CONV-6 单元 + 集成测试（两账号建单聊、重复创建复用、非成员访问 403）
 - **验收**：两账号可建单聊并出现在双方列表；重复创建返回同一会话；非成员无法读写。
-- **本次落地**：
-epository.py / service.py / schemas.py / 
-outer.py / deps.py 全部实现，
-  另有 core/authz.py 提供会话内角色权限矩阵（owner/admin/member/bot，fail-closed）。
-  集成测试见 tests/integration/test_conversations_api.py（4 个用例）。
-    （M1-CONV-4 / M1-CONV-5 的遗留项已在后续提交补齐，见文末「本轮补充」。）
+- **本次落地**：`repository.py` / `service.py` / `schemas.py` / `router.py` / `deps.py` 全部实现，
+  另有 `core/authz.py` 提供会话内角色权限矩阵（owner/admin/member/bot，fail-closed）。
+  集成测试见 `tests/integration/test_conversations_api.py`（4 个用例）。
+  （M1-CONV-4 / M1-CONV-5 的遗留项已在后续提交补齐，见下方「补充记录」。）
 
 ### M1-MSG · messages 消息模块（🚧）
 
@@ -73,6 +71,7 @@ outer.py / deps.py 全部实现，
   - [ ] M1-RT-3 `typing.start/stop` 分支：限流、仅投递给会话其他成员、不落库
   - [ ] M1-RT-4 统一错误事件与错误码（非成员、会话不存在、频率限制、`NOT_IMPLEMENTED` 清理）
   - [ ] M1-RT-5 更新 `contracts/ws-events.v1.json` 与生成类型；补 WS 集成测试
+  - [ ] M1-RT-6 收敛 WS 入口：明确 `apps/gateway`（实验性 Rust 网关）与 `apps/server/realtime` 的关系，避免同时对外暴露两套 `/ws`
 - **验收**：在线成员实时收到消息；非成员被拒绝；未知事件返回明确错误码。
 
 ### M1-SYNC · sync 增量同步模块（🚧，新增）
@@ -271,9 +270,10 @@ outer.py / deps.py 全部实现，
 - [ ] X-OBS-1 结构化日志补齐 `request_id` / `conversation_id` / `run_id` 关联
 - [ ] X-DOCS-1 功能完成时同步 README 模块状态、architecture §16 与本清单勾选
 - [ ] X-SEC-1 安全基线复查：鉴权、越权、限流、敏感字段日志脱敏
+- [ ] X-CI-1 `apps/gateway` 编译检查纳入 CI（`cargo check --manifest-path apps/gateway/Cargo.toml`）
 ---
 
-## 实现记录 · 2026-12-01（登录/权限/会话/内容 + E2EE）
+## 实现记录 · M1 服务端（会话/消息 + 权限 + E2EE）
 
 已完成并打勾：M1-CONV-1/2/3/6、M1-MSG-1/2/3/4/6（见上方勾选）。
 
@@ -281,20 +281,20 @@ outer.py / deps.py 全部实现，
 
 | 文件 | 作用 |
 | --- | --- |
-| pp/core/authz.py | 会话内角色权限矩阵（owner/admin/member/bot，fail-closed） |
-| pp/modules/conversations/{repository,service,schemas,router,deps}.py | 会话 CRUD、单聊去重、成员、置顶/免打扰、已读游标 |
-| pp/modules/messages/{repository,service,schemas,router,deps,events}.py | 发送/seq/幂等/分页/撤回/领域事件 |
-| pp/modules/users 扩展 | 公钥上报与查询（E2EE 密钥分发） |
-| lembic/versions/20261201_1200_add_user_public_key.py | 迁移 |
+| app/core/authz.py | 会话内角色权限矩阵（owner/admin/member/bot，fail-closed） |
+| app/modules/conversations/{repository,service,schemas,router,deps}.py | 会话 CRUD、单聊去重、成员、置顶/免打扰、已读游标 |
+| app/modules/messages/{repository,service,schemas,router,deps,events}.py | 发送/seq/幂等/分页/撤回/领域事件 |
+| app/modules/users 扩展 | 公钥上报与查询（E2EE 密钥分发） |
+| alembic/versions/20261201_1200_add_user_public_key.py | 迁移 |
 | tests/integration/test_{conversations,messages,public_key}_api.py | 13 个集成用例 |
 
-测试：pytest 全绿（59 passed），覆盖 seq 连续、幂等、分页边界、非成员 403、
+测试：pytest 全绿（59 passed；补充后 61 passed），覆盖 seq 连续、幂等、分页边界、非成员 403、
 明文被拒（422）、库里搜不到明文、撤回清空密文、公钥轮换。
 
-- 说明：M1-CONV-4 / M1-CONV-5 / M1-MSG-5 已在后续提交补齐（见文末「本轮补充」）；
+- 说明：M1-CONV-4 / M1-CONV-5 / M1-MSG-5 已在后续提交补齐（见下方「补充记录」）；
 - `M1-RT / M1-SYNC / M1-UI / M1-CC / M1-E2E` 未动。
 
-### 本轮补充（2026-12-01 晚）
+### 补充记录（M1-CONV-4 / M1-CONV-5 / M1-MSG-5）
 
 补齐 M1-CONV / M1-MSG 剩余项：
 

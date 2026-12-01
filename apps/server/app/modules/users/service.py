@@ -40,7 +40,7 @@ class UserService:
         return UserPublic.model_validate(user)
 
     async def set_public_key(self, user: User, *, public_key: str, algorithm: str) -> PublicKeyOut:
-        """保存本机公钥（覆盖式；同一用户换设备即换钥）。"""
+        """保存设备公钥（覆盖式；同一用户换设备即换钥）。"""
         updated = await self._repo.set_public_key(user, public_key=public_key, algorithm=algorithm)
         return PublicKeyOut(user_id=updated.id, public_key=public_key, algorithm=algorithm)
 

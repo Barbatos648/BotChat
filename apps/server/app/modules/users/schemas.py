@@ -39,7 +39,7 @@ class UpdateProfileRequest(BaseModel):
 
 
 class UpdatePublicKeyRequest(BaseModel):
-    """上报本机公钥（用于别人给你发加密消息）。私钥绝不提交到服务端。"""
+    """上报当前设备公钥（用于别人给你发加密消息）。私钥绝不提交到服务端。"""
 
     public_key: str = Field(min_length=32, max_length=4096, description="base64 编码的公钥")
     algorithm: str = Field(min_length=3, max_length=32, description="如 P-256")

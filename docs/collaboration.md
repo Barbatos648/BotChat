@@ -248,12 +248,15 @@ pnpm contracts
 | 服务端 core（config/logging/errors/db/redis/healthz） | `GET /healthz` 200，日志带 request_id | ✅ 冒烟通过 |
 | Alembic + 首批迁移（6 张表） | 空库 `upgrade head` 成功、`alembic check` 无漂移 | ✅ 离线 SQL 通过；PG 校验在 CI |
 | 契约流水线（OpenAPI + WS Schema → 前端类型） | `pnpm contracts` 生成物提交；CI 漂移检查通过 | ✅ 零漂移 |
-| 认证链路（用户名+密码、单端登录、令牌轮换） | 集成测试覆盖注册/登录/刷新/登出/踢下线 | ✅ 39 tests |
+| 认证链路（用户名+密码、单端登录、令牌轮换） | 集成测试覆盖注册/登录/刷新/登出/踢下线 | ✅ 集成测试覆盖（当前 61 tests） |
 | Tauri 壳 + React 登录/占位页 + 平台适配层 | 前端可构建、脚本可跑 | ✅ `vite build` 通过；Rust 编译待正常环境 |
 | CI 三业务 job + desktop-check | PR 全绿 | ✅ workflow 已提交 |
 | 文档（架构/协议/数据/协作 + ADR） | 与实现同步 | ✅ 见 architecture.md §16 |
 
-### M1 IM 主链路可跑通（下一阶段，约 3–4 人日）
+### M1 IM 主链路可跑通（🚧 进行中：服务端已完成，WS/桌面待做）
+
+> 状态：conversations / messages / 权限矩阵 / E2EE 公钥分发已合入 main（当前 61 tests）；
+> M1-RT / M1-SYNC / M1-UI / M1-CC / M1-E2E 待完成，详见 [TODO.md](../TODO.md)。
 
 | 交付物 | 验收标准 |
 | --- | --- |

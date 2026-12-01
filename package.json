@@ -17,6 +17,8 @@
     "build:desktop:debug": "pnpm --filter @botchat/desktop tauri build --debug",
     "build:web": "pnpm --filter @botchat/desktop build",
     "build:server-image": "docker build -f deploy/Dockerfile.server -t botchat-server:latest .",
+    "gateway:check": "cargo check --manifest-path apps/gateway/Cargo.toml",
+    "gateway:dev": "cargo run --manifest-path apps/gateway/Cargo.toml",
     "build:all": "pnpm build:desktop",
     "db:migrate": "uv run --directory apps/server alembic upgrade head",
     "db:downgrade": "uv run --directory apps/server alembic downgrade -1",

@@ -137,6 +137,7 @@ BotChat/
 │   │   ├── vite.config.ts
 │   │   ├── package.json
 │   │   └── tsconfig.json
+│   ├── gateway/                        # ⑤ 实验性独立 WS 网关（Rust + axum，尚未纳入 CI）
 │   └── server/                        # ② 服务端（Python，模块化单体，见 §6）
 │       ├── app/
 │       ├── tests/
@@ -181,6 +182,7 @@ BotChat/
 | --- | --- | --- | --- |
 | `apps/desktop` | 桌面端 UI 与应用装配 | `packages/*` | 把业务逻辑写进页面；直接裸调 Tauri API（必须经 `shared/platform`） |
 | `apps/server` | HTTP/WS 服务与业务实现 | 自身模块 + Python 生态 | 模块间直连 ORM；循环依赖 |
+| `apps/gateway` | 实验性独立 WS 网关（Rust） | `apps/server` 的 REST API | 直接访问数据库；复制业务逻辑 |
 | `packages/client-core` | 平台无关聊天核心逻辑 | `shared`、`ws-protocol` | 依赖 React/DOM/Tauri |
 | `packages/ui` | 通用设计系统 | React、样式工具 | 依赖业务模型与网络层 |
 | `contracts` | 跨端契约 | — | 手改生成文件 |
@@ -631,6 +633,9 @@ flowchart LR
 - **服务端 core**：配置、结构化日志、异步数据库、Redis 降级、领域事件总线、统一错误模型、Principal 注册表、任务队列、存储抽象。
 - **认证与用户**：注册 / 登录 / JWT / refresh token 轮换 / 单端登录 / 登出；用户资料与 Principal provider。
 - **数据模型**：users、credentials、auth_sessions、conversations、conversation_members、messages + Alembic 迁移。
+- **M1 服务端（会话/消息）**：conversations / messages 模块、会话内权限矩阵（`core/authz.py`）、会话列表未读聚合、
+  消息 `seq` / 幂等 / 分页 / 撤回、领域事件；E2EE 公钥分发（`users.public_key`）与密文信封结构校验。
+- **实验性通信层**：`apps/gateway`（Rust WS 网关，尚未纳入 CI 与生产链路）。
 - **实时通信**：WS v1 事件契约（20 个事件）、握手鉴权、心跳、连接管理、单实例保护、启动失败日志。
 - **契约流水线**：Pydantic → OpenAPI / WS JSON Schema → TypeScript 类型；CI 逐字节校验零漂移。
 - **桌面端**：Tauri 2 + React 19 + TypeScript + Tailwind；登录/注册、聊天占位页、平台适配层、平台无关 WS 客户端内核。
@@ -641,7 +646,7 @@ flowchart LR
 
 | 里程碑 | 内容 |
 | --- | --- |
-| M1 | 会话与消息服务、WS 业务事件、离线增量同步、桌面聊天界面 |
+| M1（剩余） | WS 业务事件与 gateway 收敛、离线增量同步、桌面聊天界面、客户端同步内核、e2e 链路 |
 | M2 | Bot 管理与会话绑定、OpenAI 兼容 Provider、流式回复 |
 | M3 | 群聊、附件、通知、限流、审计、自动更新 |
 | M4 | RAG 知识库、工具调用/MCP、多 Bot 编排、多端复用 |
@@ -656,3 +661,5 @@ flowchart LR
 | WS 前端运行时校验用 zod（规划） | 信封 zod 校验 + 生成类型静态约束 | 降低包体与维护成本 |
 | 契约 CI 用 git diff 比较 | 生成脚本逐字节比对 | 本地/CI 行为一致，不依赖 git 索引 |
 | 集成测试依赖 PostgreSQL | 认证链路 SQLite 跨方言；迁移由 CI 的 PG 覆盖 | 本地无需 Docker 也可运行测试 |
+| Rust 独立通信网关 | `apps/gateway`（实验性，未纳入 CI） | 通信层可独立伸缩；后续与 `realtime` 收敛为单一入口（ADR 待补） |
+| `messages.content` 明文 | 客户端 E2EE 密文信封（服务端只校验结构） | 隐私要求；代价是服务端无法检索/过滤 |
