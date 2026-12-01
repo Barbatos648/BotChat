@@ -238,7 +238,7 @@ git push origin v0.1.5
 
 3. `.github/workflows/release.yml` 自动执行：
 
-   - **Desktop（Windows）**：构建 MSI + NSIS 安装包与便携 exe，生成 `checksums.txt`；
+   - **Desktop（Windows）**：构建 MSI + NSIS 安装包，生成 `checksums.txt`；便携 exe 不再由 CI 发布，可本地 `pnpm build:desktop` 生成。
    - **Server（Docker）**：构建服务端镜像并导出离线包 `botchat-server-image.tar.gz`（附 sha256）；
    - **Publish**：汇总产物，自动创建 **draft Release**（含 Release Notes），人工检查后点击 **Publish release** 即可对外发布。
 
@@ -260,8 +260,8 @@ git push origin v0.1.5
 | --- | --- | --- |
 | `BotChat_x.y.z_x64-setup.exe` | desktop-windows | NSIS 安装包（当前用户安装，免管理员） |
 | `BotChat_x.y.z_x64_en-US.msi` | desktop-windows | MSI 安装包（机器级安装，需 UAC） |
-| `botchat-desktop.exe` | desktop-windows | 便携版 |
-| `checksums.txt` | desktop-windows | 上述文件的 SHA256 |
+| `checksums.txt` | desktop-windows | 上述安装包的 SHA256 |
+| （无便携 exe） | — | CI/Release 不再自动产出便携 exe；需要时本地 `pnpm build:desktop` 构建 |
 | `botchat-server-image.tar.gz` + `.sha256` | server-image | `docker load` 后即可运行的服务端镜像 |
 
 工作流同时保留 Actions **Artifacts**（`botchat-desktop-windows` / `botchat-server-image`），便于不发布 Release 时临时下载。

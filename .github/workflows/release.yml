@@ -92,10 +92,9 @@ jobs:
       - name: Generate checksums
         shell: pwsh
         run: |
+          # 仅校验/发布安装包；便携 exe 不再由 CI 自动产出（可在本地 pnpm build:desktop 生成）
           $bundle = "apps/desktop/src-tauri/target/release/bundle"
-          $portable = "apps/desktop/src-tauri/target/release/botchat-desktop.exe"
           $files = @(Get-ChildItem $bundle -Recurse -File -Include *.msi, *.exe)
-          if (Test-Path $portable) { $files += Get-Item $portable }
           $lines = $files | Sort-Object Name | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           }
@@ -109,7 +108,6 @@ jobs:
           path: |
             apps/desktop/src-tauri/target/release/bundle/msi/*.msi
             apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
-            apps/desktop/src-tauri/target/release/botchat-desktop.exe
             checksums.txt
           if-no-files-found: error
 
