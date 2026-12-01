@@ -21,6 +21,18 @@ from app.models import Base
 API_PREFIX = "/api/v1"
 
 
+@pytest.fixture(autouse=True)
+def _isolate_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """隔离 CI/本地注入的配置环境变量。
+
+    CI 的 job 级 env（DATABASE_URL / JWT_SECRET / REDIS_URL 等）会被 pydantic-settings
+    读取，导致负向测试（如"生产环境必须显式配置密钥"）行为不确定；这里统一清除，
+    保证测试结果只依赖显式传入的 Settings 参数。
+    """
+    for field_name in Settings.model_fields:
+        monkeypatch.delenv(field_name.upper(), raising=False)
+
+
 @pytest.fixture
 def test_settings() -> Settings:
     return Settings(

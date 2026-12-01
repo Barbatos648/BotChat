@@ -125,6 +125,8 @@ jobs:
           workspaces: apps/desktop/src-tauri
       - name: Install Node deps
         run: pnpm install --frozen-lockfile
+      - name: Build frontend（tauri 编译期需要 frontendDist）
+        run: pnpm --filter @botchat/desktop build
       - name: Cargo check
         run: cargo check
         working-directory: apps/desktop/src-tauri

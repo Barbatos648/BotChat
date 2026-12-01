@@ -13,6 +13,10 @@ jobs:
   desktop-windows:
     name: Desktop（Windows 安装包）
     runs-on: windows-latest
+    env:
+      # job 级 env 允许引用 secrets；step 的 if 中不能直接使用 secrets 上下文
+      WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+      WINDOWS_CERT_PFX_PASSWORD: ${{ secrets.WINDOWS_CERT_PFX_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -47,11 +51,9 @@ jobs:
       # 自签名证书只适合内测（用户需导入信任，见 docs/BUILD.md）。
       # ------------------------------------------------------------------
       - name: Import code signing certificate（可选）
-        if: ${{ secrets.WINDOWS_CERT_PFX_BASE64 != '' }}
+        id: import_cert
+        if: env.WINDOWS_CERT_PFX_BASE64 != ''
         shell: pwsh
-        env:
-          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
-          WINDOWS_CERT_PFX_PASSWORD: ${{ secrets.WINDOWS_CERT_PFX_PASSWORD }}
         run: |
           $pfxPath = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
           [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
@@ -67,14 +69,14 @@ jobs:
           # 可选：时间戳服务器（正式证书建议设置，例如 http://timestamp.digicert.com）
           BOTCHAT_TIMESTAMP_URL: ${{ vars.BOTCHAT_TIMESTAMP_URL }}
         run: |
-          ./scripts/build-desktop.ps1 -SkipChecks -Sign
+          # 若上一步导入了证书，脚本会通过 BOTCHAT_CERT_THUMBPRINT 自动签名
+          ./scripts/build-desktop.ps1 -SkipChecks
 
       - name: Verify signatures
+        if: steps.import_cert.outcome == 'success'
         shell: pwsh
         run: |
-          if (Test-Path "apps/desktop/src-tauri/target/release/bundle") {
-            ./scripts/sign-windows.ps1 -VerifyOnly
-          }
+          ./scripts/sign-windows.ps1 -VerifyOnly
 
       - name: Upload installers (artifact)
         uses: actions/upload-artifact@v4
