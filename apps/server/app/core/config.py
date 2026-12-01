@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     # --- 应用 ---
     app_name: str = "BotChat"
-    app_version: str = "0.1.6"
+    app_version: str = "0.1.7"
     environment: Literal["dev", "test", "staging", "prod"] = "dev"
     debug: bool = False
     api_prefix: str = "/api/v1"

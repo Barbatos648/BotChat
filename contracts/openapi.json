@@ -942,7 +942,7 @@
   "info": {
     "description": "BotChat 服务端：IM 底座 + Bot/AI 扩展",
     "title": "BotChat API",
-    "version": "0.1.6"
+    "version": "0.1.7"
   },
   "openapi": "3.1.0",
   "paths": {
