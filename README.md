@@ -1,12 +1,19 @@
 # BotChat
 
 [![CI](https://github.com/dasixasdw/BotChat/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dasixasdw/BotChat/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/dasixasdw/BotChat?include_prereleases&label=release)](https://github.com/dasixasdw/BotChat/releases)
 
 > 模块化、可扩展的桌面聊天软件：**IM 底座 + Bot/AI 扩展**。
 > 同一套会话/消息模型承载「人 ↔ 人」与「人 ↔ Bot」对话；Bot 是会话中的一种主体（Principal），不是外挂功能。
 
 BotChat 是一个桌面端聊天应用：账号与会话、消息收发、实时长连接与离线同步构成 IM 底座；
 Bot/AI 以「会话成员」的身份接入，支持流式回复与后续的工具调用扩展。工程上采用模块化单体 + 契约先行的 Monorepo 结构，便于维护与后续拆分。
+
+## 下载安装
+
+从 **[Releases](https://github.com/dasixasdw/BotChat/releases)** 下载 Windows 安装包：
+NSIS *-setup.exe（当前用户安装、免管理员）或 MSI（机器级安装、需 UAC）。
+安装包由 CI 在推送 * tag 时自动构建，生成 draft Release 并由维护者确认后发布（详见 [docs/BUILD.md](docs/BUILD.md) §2）。
 
 ---
 

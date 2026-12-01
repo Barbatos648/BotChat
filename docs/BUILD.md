@@ -222,17 +222,49 @@ pnpm dev:server
 
 ---
 
-## 2. 方案 B：GitHub Actions 出包（无需本地 Rust）
+## 2. 方案 B：GitHub Actions 出包 + 发布 Releases（无需本地 Rust）
 
-适合：本地没有 Rust/VS 环境、或想要可复现的发布产物。
+适合：本地没有 Rust/VS 环境，或希望发布产物可复现。
 
-1. 把仓库推到 GitHub；
-2. 打开 **Actions → Release → Run workflow**（或推送 `v*` 标签：`git tag v0.1.0 && git push origin v0.1.0`）；
-3. 构建完成后在 workflow 的 **Artifacts** 下载：
-   - `botchat-desktop-windows`：`.msi` + NSIS `.exe` 安装包；
-   - `botchat-server-image`：服务端 Docker 镜像离线包（`docker load` 后可运行）。
+### 2.1 发布正式版本（推荐：tag 触发）
 
-工作流文件：`.github/workflows/release.yml`。
+1. 按 §5 版本清单修改版本号并提交、推送 `main`；
+2. 打 tag 并推送：
+
+```powershell
+git tag v0.1.5
+git push origin v0.1.5
+```
+
+3. `.github/workflows/release.yml` 自动执行：
+
+   - **Desktop（Windows）**：构建 MSI + NSIS 安装包与便携 exe，生成 `checksums.txt`；
+   - **Server（Docker）**：构建服务端镜像并导出离线包 `botchat-server-image.tar.gz`（附 sha256）；
+   - **Publish**：汇总产物，自动创建 **draft Release**（含 Release Notes），人工检查后点击 **Publish release** 即可对外发布。
+
+4. 在 **Releases** 页面查看 `BotChat v0.1.5`；draft 状态下仅维护者可见，确认无误后再发布。
+
+> 代码签名可选：在仓库 Secrets 配置 `WINDOWS_CERT_PFX_BASE64` + `WINDOWS_CERT_PFX_PASSWORD`，
+> release 工作流会自动导入证书并签名（细节见 §0.2）；未配置则构建未签名版本。
+
+### 2.2 手动触发（不建 tag 的预构建）
+
+**Actions → Release → Run workflow**：
+
+- `tag` 留空：仅构建并上传 workflow **Artifacts**，不创建 Release；
+- 填 `v0.1.5`：使用该 tag 的代码构建，并创建 draft Release。
+
+### 2.3 产物清单
+
+| 产物 | 来源 | 说明 |
+| --- | --- | --- |
+| `BotChat_x.y.z_x64-setup.exe` | desktop-windows | NSIS 安装包（当前用户安装，免管理员） |
+| `BotChat_x.y.z_x64_en-US.msi` | desktop-windows | MSI 安装包（机器级安装，需 UAC） |
+| `botchat-desktop.exe` | desktop-windows | 便携版 |
+| `checksums.txt` | desktop-windows | 上述文件的 SHA256 |
+| `botchat-server-image.tar.gz` + `.sha256` | server-image | `docker load` 后即可运行的服务端镜像 |
+
+工作流同时保留 Actions **Artifacts**（`botchat-desktop-windows` / `botchat-server-image`），便于不发布 Release 时临时下载。
 
 ---
 
