@@ -34,7 +34,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--host", default=None, help="监听地址（默认 127.0.0.1）")
     parser.add_argument("--port", type=int, default=None, help="监听端口（默认 8000）")
-    parser.add_argument("--db", default=None, help="SQLite 数据库文件路径（默认 exe 同目录 botchat-server.db）")
+    parser.add_argument(
+        "--db", default=None, help="SQLite 数据库文件路径（默认 exe 同目录 botchat-server.db）"
+    )
     parser.add_argument("--redis-url", default=None, help="Redis 地址（默认禁用）")
     parser.add_argument(
         "--no-auto-create",
