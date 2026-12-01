@@ -1,9 +1,9 @@
-//! BotChat 通信网关（Rust）
+//! BotChat 通信网关（Rust，实验性）
 //!
-//! 边界（与组长 ADR 的补充说明一致）：
+//! 分层边界（与 `docs/architecture.md` 的约定一致）：
 //! - **本服务只负责通信层**：WebSocket 长连接、鉴权、心跳、在线表、按会话广播；
 //! - **业务与数据库仍由 FastAPI 承担**：网关通过 REST 调 `apps/server`，不直接碰数据库；
-//! - 这样 Python 侧 9 个接口与 59 个测试完全不动，也不会有两套数据模型。
+//! - 这样服务端 REST 接口与测试无需改动，也不会出现两套数据模型。
 //!
 //! 协议：与 `apps/server/app/modules/realtime/schemas.py` 的 v1 信封保持一致
 //! `{v,id,ts,type,reply_to?,data}`。
@@ -31,7 +31,7 @@ use axum::{Json, Router};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use tokio::sync::{mpsc, Mutex};
-use tracing::{info, warn};
+use tracing::info;
 
 /// 一个在线连接：连接序号 + 下行发送端
 type Connection = (u64, mpsc::UnboundedSender<String>);
@@ -153,9 +153,14 @@ async fn handle_socket(socket: WebSocket, state: AppState, initial_token: Option
     let conn_id = state.next_id.fetch_add(1, Ordering::SeqCst);
     {
         let mut guard = state.conns.lock().await;
-        guard.entry(user_id.clone()).or_default().push((conn_id, tx.clone()));
+        guard
+            .entry(user_id.clone())
+            .or_default()
+            .push((conn_id, tx.clone()));
     }
-    info!(%user_id, conn_id, online = state.conns.lock().await.len(), "connection_open");
+    // 先计算在线数再打日志：避免把 MutexGuard 跨 await 持有（tokio::spawn 要求 Future: Send）
+    let online = state.conns.lock().await.len();
+    info!(%user_id, conn_id, online, "connection_open");
 
     let _ = tx.send(envelope(
         "auth.ok",
@@ -192,15 +197,20 @@ async fn handle_socket(socket: WebSocket, state: AppState, initial_token: Option
         };
 
         let event_type = value.get("type").and_then(Value::as_str).unwrap_or("");
-        let reply_id = value.get("id").and_then(Value::as_str).unwrap_or("").to_string();
-        let reply_to = if reply_id.is_empty() { None } else { Some(reply_id.as_str()) };
+        let reply_id = value
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        let reply_to = if reply_id.is_empty() {
+            None
+        } else {
+            Some(reply_id.as_str())
+        };
 
         match event_type {
             "ping" => {
-                let nonce = value
-                    .pointer("/data/nonce")
-                    .cloned()
-                    .unwrap_or(Value::Null);
+                let nonce = value.pointer("/data/nonce").cloned().unwrap_or(Value::Null);
                 let _ = tx.send(envelope("pong", reply_to, json!({ "nonce": nonce })));
             }
             "message.send" => {
@@ -242,7 +252,10 @@ async fn wait_auth(
     stream: &mut (impl StreamExt<Item = Result<Message, axum::Error>> + Unpin),
     _tx: &mpsc::UnboundedSender<String>,
 ) -> Option<String> {
-    let next = tokio::time::timeout(Duration::from_secs(5), stream.next()).await.ok()??.ok()?;
+    let next = tokio::time::timeout(Duration::from_secs(5), stream.next())
+        .await
+        .ok()??
+        .ok()?;
     let text = match next {
         Message::Text(text) => text.to_string(),
         _ => return None,
@@ -290,7 +303,10 @@ async fn handle_message_send(
         .pointer("/data/client_msg_id")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    let content = value.pointer("/data/content").cloned().unwrap_or(Value::Null);
+    let content = value
+        .pointer("/data/content")
+        .cloned()
+        .unwrap_or(Value::Null);
 
     if conversation_id.is_empty() || content.is_null() {
         let _ = tx.send(error_frame(
@@ -322,7 +338,11 @@ async fn handle_message_send(
     let response = match response {
         Ok(value) => value,
         Err(err) => {
-            let _ = tx.send(error_frame("UPSTREAM_ERROR", &format!("业务服务不可达：{err}"), reply_to));
+            let _ = tx.send(error_frame(
+                "UPSTREAM_ERROR",
+                &format!("业务服务不可达：{err}"),
+                reply_to,
+            ));
             return;
         }
     };
@@ -422,6 +442,7 @@ async fn handle_message_read(
 }
 
 fn forward_typing(state: &AppState, user_id: &str, value: &Value, event_type: &str) {
+    let user_id = user_id.to_string();
     let conversation_id = value
         .pointer("/data/conversation_id")
         .and_then(Value::as_str)
@@ -432,18 +453,22 @@ fn forward_typing(state: &AppState, user_id: &str, value: &Value, event_type: &s
         None,
         json!({
             "conversation_id": conversation_id,
-            "user_id": user_id,
+            "user_id": user_id.clone(),
             "state": if event_type == "typing.start" { "start" } else { "stop" },
         }),
     );
     let conns = state.conns.clone();
     tokio::spawn(async move {
         let targets: Vec<String> = conns.lock().await.keys().cloned().collect();
-        let _ = broadcast(&conns, &targets, payload, Some(user_id)).await;
+        let _ = broadcast(&conns, &targets, payload, Some(&user_id)).await;
     });
 }
 
-async fn fetch_members(state: &AppState, token: &str, conversation_id: &str) -> Result<Vec<String>, String> {
+async fn fetch_members(
+    state: &AppState,
+    token: &str,
+    conversation_id: &str,
+) -> Result<Vec<String>, String> {
     let response = state
         .http
         .get(format!(

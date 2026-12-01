@@ -130,3 +130,66 @@ jobs:
       - name: Cargo check
         run: cargo check
         working-directory: apps/desktop/src-tauri
+
+  gateway-check:
+    name: Gateway (Rust)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/gateway
+      - name: Cargo fmt check
+        run: cargo fmt --check
+        working-directory: apps/gateway
+      - name: Cargo check
+        run: cargo check --locked
+        working-directory: apps/gateway
+
+  smoke:
+    name: E2E smoke (SQLite)
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: sqlite+aiosqlite:///./botchat-smoke.db
+      AUTO_CREATE_TABLES: "true"
+      REDIS_URL: ""
+      JWT_SECRET: ci-smoke-secret-0123456789-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Python deps
+        run: uv python install 3.13 && uv sync --directory apps/server --frozen
+      - name: E2E smoke（启动 SQLite 服务端 → scripts/smoke.mjs）
+        run: |
+          uv run --directory apps/server uvicorn app.main:app --host 127.0.0.1 --port 8000 \
+            > /tmp/botchat-server.log 2>&1 &
+          SERVER_PID=$!
+          cleanup() { kill "$SERVER_PID" 2>/dev/null || true; }
+          trap cleanup EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8000/healthz > /dev/null 2>&1; then
+              echo "server ready"
+              break
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              echo "server exited unexpectedly"
+              cat /tmp/botchat-server.log
+              exit 1
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/healthz
+          node scripts/smoke.mjs
+          echo "--- server log tail ---"
+          tail -n 20 /tmp/botchat-server.log

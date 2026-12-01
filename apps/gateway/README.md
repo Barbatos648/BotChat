@@ -1,6 +1,6 @@
 # BotChat 通信网关（Rust，实验性）
 
-> 状态：**实验性模块**。代码已合入仓库，但尚未纳入 CI、也还没有 Rust 集成测试；
+> 状态：**实验性模块**。CI 已覆盖 `cargo fmt --check` + `cargo check`；还没有 Rust 集成测试；
 > 默认部署仍使用 `apps/server` 内置的 FastAPI WebSocket 网关（`/ws`）。
 
 ## 定位
@@ -57,7 +57,7 @@ pnpm gateway:dev     # cargo run（debug）
 | 实现 | 状态 | 说明 |
 | --- | --- | --- |
 | `apps/server/app/modules/realtime` | 默认 | FastAPI 内置 WS 网关，随服务端一起部署 |
-| `apps/gateway` | 实验性 | 独立 Rust WS 网关，尚未纳入 CI 与生产链路 |
+| `apps/gateway` | 实验性 | 独立 Rust WS 网关，CI 覆盖编译检查；尚未接入生产链路 |
 
 两者共享 v1 事件信封；后续需要收敛为单一入口（ADR 待补），在此之前不要同时对外暴露两套 `/ws`。
 
@@ -65,6 +65,5 @@ pnpm gateway:dev     # cargo run（debug）
 
 1. **契约同步（M1-RT-5）**：`contracts/ws-events.v1.json` 里 `MessageSendData.content` 仍是
    `TextContent{text}`（明文），需要按 E2EE 改为密文信封，并重新生成 `packages/ws-protocol` 类型。
-2. **纳入 CI**：新增 `gateway-check` job（`cargo check`），补 Rust 集成测试（tokio + tokio-tungstenite）。
+2. **集成测试**：补 Rust 集成测试（tokio + tokio-tungstenite），并补网关与桌面端的联调脚本。
 3. **补齐事件**：`sync.required`、`presence.update`、`ai.*`（M2）、慢消费者背压（`WS_CLOSE_SLOW_CONSUMER`）。
-4. **端到端测试**：与桌面端联调脚本，建议纳入 `scripts/smoke.mjs`。

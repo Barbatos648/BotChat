@@ -1,5 +1,7 @@
 # BotChat
 
+[![CI](https://github.com/dasixasdw/BotChat/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dasixasdw/BotChat/actions/workflows/ci.yml)
+
 > 模块化、可扩展的桌面聊天软件：**IM 底座 + Bot/AI 扩展**。
 > 同一套会话/消息模型承载「人 ↔ 人」与「人 ↔ Bot」对话；Bot 是会话中的一种主体（Principal），不是外挂功能。
 
@@ -48,7 +50,7 @@ M1 的会话/消息服务、会话内权限矩阵、E2EE 密钥分发（公钥�
 | usage / files / notifications | 计量配额、附件、通知 | ⬜ 待开发（M3） | M3-USAGE / M3-FILES / M3-NOTIFY |
 | moderation | 内容安全钩子 | ⬜ 待开发（M4） | M4-MOD |
 
-> 通信层补充：`apps/gateway`（Rust WS 网关）为**实验性模块**，尚未纳入 CI 与生产链路，详见 [apps/gateway/README.md](apps/gateway/README.md)。
+> 通信层补充：`apps/gateway`（Rust WS 网关）为**实验性模块**，CI 已覆盖编译检查（`cargo fmt --check` + `cargo check`），但尚未接入生产链路，详见 [apps/gateway/README.md](apps/gateway/README.md)。
 
 ### 桌面端与共享包
 
@@ -106,7 +108,7 @@ BotChat/
 │   ├── desktop/                 # 桌面客户端（Tauri 2 + React）
 │   │   ├── src/                 #   React：app / pages / features / shared
 │   │   └── src-tauri/           #   Rust 壳层、Tauri 配置、安装器钩子、图标
-│   ├── gateway/                 # 实验性独立 WS 网关（Rust + axum，未纳入 CI）
+│   ├── gateway/                 # 实验性独立 WS 网关（Rust + axum，CI 覆盖编译）
 │   └── server/                  # 服务端（FastAPI，模块化单体）
 │       ├── app/                 #   core / api / modules / scripts / main.py
 │       ├── alembic/             #   数据库迁移

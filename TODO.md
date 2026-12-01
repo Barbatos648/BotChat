@@ -270,7 +270,8 @@
 - [ ] X-OBS-1 结构化日志补齐 `request_id` / `conversation_id` / `run_id` 关联
 - [ ] X-DOCS-1 功能完成时同步 README 模块状态、architecture §16 与本清单勾选
 - [ ] X-SEC-1 安全基线复查：鉴权、越权、限流、敏感字段日志脱敏
-- [ ] X-CI-1 `apps/gateway` 编译检查纳入 CI（`cargo check --manifest-path apps/gateway/Cargo.toml`）
+- [x] X-CI-1 `apps/gateway` 编译检查纳入 CI（`ci.yml` 新增 `gateway-check`：`cargo fmt --check` + `cargo check --locked`）
+- [x] X-CI-2 E2E smoke 纳入 CI（`ci.yml` 新增 `smoke` job：SQLite 服务端 + `scripts/smoke.mjs`）
 ---
 
 ## 实现记录 · M1 服务端（会话/消息 + 权限 + E2EE）
