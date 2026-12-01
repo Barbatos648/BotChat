@@ -76,12 +76,13 @@ if (Test-Path (Join-Path $serverDir 'botchat-dev.db')) {
 Write-Ok "服务地址: http://127.0.0.1:$Port"
 Write-Ok "API 文档: http://127.0.0.1:$Port/api/v1/docs"
 Write-Ok "健康检查: http://127.0.0.1:$Port/healthz"
-if (-not $NoReload) { Write-Ok '热重载: 开启（改代码自动重启）' }
+if (-not $NoReload) { Write-Ok '热重载: 开启（仅监控 app/ 目录，不会因 .venv 变化重启）' }
 Write-Host '  停止：Ctrl+C' -ForegroundColor DarkGray
 
 # ---------------------------------------------------------------- 启动
 $uvicornArgs = @('run', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', "$Port")
-if (-not $NoReload) { $uvicornArgs += '--reload' }
+# 只监控 app/：否则 uv sync / 字节码写入 .venv 会触发 WatchFiles 反复 reload
+if (-not $NoReload) { $uvicornArgs += @('--reload', '--reload-dir', 'app') }
 
 uv @uvicornArgs
 $exitCode = $LASTEXITCODE
