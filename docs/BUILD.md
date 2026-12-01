@@ -263,6 +263,7 @@ git push origin v0.1.5
 | `checksums.txt` | desktop-windows | 上述安装包的 SHA256 |
 | （无便携 exe） | — | CI/Release 不再自动产出便携 exe；需要时本地 `pnpm build:desktop` 构建 |
 | `botchat-server-image.tar.gz` + `.sha256` | server-image | `docker load` 后即可运行的服务端镜像 |
+| `botchat-server.exe` + `.sha256` | server-portable | Windows 便携服务端（内置 SQLite 零依赖模式） |
 
 工作流同时保留 Actions **Artifacts**（`botchat-desktop-windows` / `botchat-server-image`），便于不发布 Release 时临时下载。
 
@@ -284,7 +285,7 @@ uv run --directory apps/server uvicorn app.main:app --host 0.0.0.0 --port 8000
 ### 3.2 Docker 镜像
 
 ```powershell
-docker build -f deploy/Dockerfile.server -t botchat-server:0.1.0 .
+docker build -f deploy/Dockerfile.server -t botchat-server:0.1.6 .
 docker run --rm -p 8000:8000 \
   -e DATABASE_URL="postgresql+asyncpg://user:pass@host:5432/botchat" \
   -e JWT_SECRET="<至少 32 位随机字符串>" \
@@ -308,6 +309,27 @@ docker compose -f deploy/compose.prod.yml exec server alembic upgrade head
 ```
 
 访问 `http://<服务器IP>:8000/healthz` 验证。
+
+### 3.4 便携式服务端 exe（Windows，SQLite 零依赖）
+
+适合本机/内网小规模体验，**不需要安装 Python 或 Docker**：
+
+1. 从 Releases 下载 `botchat-server.exe`，或本地构建：
+   `powershell -ExecutionPolicy Bypass -File scripts/build-server-portable.ps1`；
+2. 放到任意目录，直接运行：
+
+```powershell
+.\botchat-server.exe
+# 默认 http://127.0.0.1:8000，数据在 exe 同目录 botchat-server.db（首次自动建表）
+
+# 自定义监听地址/端口/数据库位置
+.\botchat-server.exe --host 0.0.0.0 --port 8000 --db D:\data\botchat.db
+```
+
+3. 也可用环境变量覆盖配置（`DATABASE_URL` / `JWT_SECRET` / `REDIS_URL` 等，同服务端配置）。
+
+> ⚠️ 便携模式默认 SQLite + 开发 JWT 默认值，仅适合本机/内网测试；生产部署请使用
+> PostgreSQL + Alembic（§3.1/§3.3）或 Docker 镜像（§3.2）。
 
 ---
 

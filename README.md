@@ -13,7 +13,8 @@ Bot/AI 以「会话成员」的身份接入，支持流式回复与后续的工�
 
 从 **[Releases](https://github.com/dasixasdw/BotChat/releases)** 下载 Windows 安装包：
 NSIS *-setup.exe（当前用户安装、免管理员）或 MSI（机器级安装、需 UAC）。
-安装包由 CI 在推送 * tag 时自动构建，生成 draft Release 并由维护者确认后发布（详见 [docs/BUILD.md](docs/BUILD.md) §2）。
+安装包由 CI 在推送 `v*` tag 时自动构建，生成 draft Release 并由维护者确认后发布（详见 [docs/BUILD.md](docs/BUILD.md) §2）。
+服务端便携版（Windows，可选）：`botchat-server.exe`（SQLite 零依赖，无需 Python/Docker）也随 Release 提供。
 
 ---
 

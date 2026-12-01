@@ -17,6 +17,7 @@
     "build:desktop:debug": "pnpm --filter @botchat/desktop tauri build --debug",
     "build:web": "pnpm --filter @botchat/desktop build",
     "build:server-image": "docker build -f deploy/Dockerfile.server -t botchat-server:latest .",
+    "server:portable": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-server-portable.ps1",
     "gateway:check": "cargo check --manifest-path apps/gateway/Cargo.toml",
     "gateway:dev": "cargo run --manifest-path apps/gateway/Cargo.toml",
     "build:all": "pnpm build:desktop",

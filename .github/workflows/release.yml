@@ -139,10 +139,38 @@ jobs:
           name: botchat-server-image
           path: artifacts/
 
+  server-portable:
+    name: Server（便携版 exe）
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+          enable-cache: true
+
+      - name: Install Python deps
+        run: uv python install 3.13 && uv sync --directory apps/server --frozen
+
+      - name: Build portable server
+        shell: pwsh
+        run: ./scripts/build-server-portable.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: botchat-server-portable
+          path: |
+            apps/server/.cache/portable/dist/botchat-server.exe
+            apps/server/.cache/portable/dist/botchat-server.exe.sha256
+          if-no-files-found: error
+
   publish-release:
     name: 发布到 GitHub Releases
     runs-on: ubuntu-latest
-    needs: [desktop-windows, server-image]
+    needs: [desktop-windows, server-image, server-portable]
     # tag 推送，或手动触发时提供了 tag 输入，才创建 Release
     if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.tag != ''
     steps:
@@ -155,6 +183,11 @@ jobs:
         with:
           name: botchat-server-image
           path: dist/server
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: botchat-server-portable
+          path: dist/server-portable
 
       - name: List release files
         run: find dist -type f -printf '%p (%s bytes)\n' | sort
@@ -173,3 +206,5 @@ jobs:
             dist/desktop/checksums.txt
             dist/server/*.tar.gz
             dist/server/*.sha256
+            dist/server-portable/*.exe
+            dist/server-portable/*.sha256
