@@ -260,3 +260,42 @@ async def test_server_stores_only_ciphertext(client: AsyncClient) -> None:
     assert set(stored["keys"]) == {alice["user"]["id"], bob["user"]["id"]}
     # 接收者标识是用户 ID，不是明文
     uuid.UUID(next(iter(stored["keys"])))
+
+
+@pytest.mark.integration
+async def test_read_publishes_message_read_event(client: AsyncClient) -> None:
+    """M1-MSG-5：已读游标推进时要发 message.read 领域事件（供 realtime / sync 消费）。"""
+    from app.core.events import DomainEvent, get_event_bus
+
+    alice = await _register(client, "alice")
+    bob = await _register(client, "bob")
+    conversation_id = await _direct_conversation(client, alice, bob)
+    await client.post(
+        f"{API}/conversations/{conversation_id}/messages",
+        json={"content": _envelope([alice["user"]["id"], bob["user"]["id"]])},
+        headers=alice["headers"],
+    )
+
+    captured: list[DomainEvent] = []
+
+    async def handler(event: DomainEvent) -> None:
+        captured.append(event)
+
+    bus = get_event_bus()
+    bus.subscribe("message.read", handler)
+    try:
+        response = await client.post(
+            f"{API}/conversations/{conversation_id}/read",
+            json={"seq": 1},
+            headers=bob["headers"],
+        )
+    finally:
+        bus.unsubscribe("message.read", handler)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["last_read_seq"] == 1
+    assert response.json()["unread"] == 0
+    assert captured, "应发布 message.read 事件"
+    payload = captured[-1].payload
+    assert getattr(payload, "conversation_id", None) is not None
+    assert getattr(payload, "last_read_seq", None) == 1

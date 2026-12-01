@@ -155,3 +155,46 @@ async def test_group_requires_title_and_members(client: AsyncClient) -> None:
     roles = {item["principal_id"]: item["role"] for item in members.json()}
     assert roles[alice["user"]["id"]] == "owner"
     assert len(roles) == 3
+
+
+@pytest.mark.integration
+async def test_conversation_list_includes_last_message(client: AsyncClient) -> None:
+    """M1-CONV-4：会话列表要带"最后一条消息"摘要（正文仍是密文信封）。"""
+    alice = await _register(client, "alice")
+    bob = await _register(client, "bob")
+    created = await client.post(
+        f"{API}/conversations",
+        json={"type": "direct", "member_ids": [bob["user"]["id"]]},
+        headers=alice["headers"],
+    )
+    conversation_id = created.json()["id"]
+    recipients = [alice["user"]["id"], bob["user"]["id"]]
+
+    def envelope(marker: str) -> dict[str, object]:
+        return {
+            "v": 1,
+            "alg": "P256-ECDH-HKDF-SHA256+A256GCM",
+            "body": {"iv": "aXY=", "ct": f"ct-{marker}"},
+            "keys": {rid: {"epk": "ZXBr", "iv": "aXY=", "ct": f"w-{marker}"} for rid in recipients},
+        }
+
+    # 空会话：last_message 为空
+    listing = await client.get(f"{API}/conversations", headers=bob["headers"])
+    item = next(i for i in listing.json()["items"] if i["id"] == conversation_id)
+    assert item["last_message"] is None
+
+    for marker in ("1", "2"):
+        await client.post(
+            f"{API}/conversations/{conversation_id}/messages",
+            json={"client_msg_id": f"lm-{marker}", "content": envelope(marker)},
+            headers=alice["headers"],
+        )
+
+    listing = await client.get(f"{API}/conversations", headers=bob["headers"])
+    item = next(i for i in listing.json()["items"] if i["id"] == conversation_id)
+    last = item["last_message"]
+    assert last is not None
+    assert last["seq"] == 2, "应取 seq 最大的那条"
+    assert last["sender_id"] == alice["user"]["id"]
+    assert last["content"] == envelope("2"), "最后一条消息应原样带出密文信封"
+    assert item["unread"] == 2

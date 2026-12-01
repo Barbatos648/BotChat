@@ -171,7 +171,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 更新已读游标（只前进） */
+        /** 更新已读游标（只前进）并广播 message.read */
         post: operations["mark_read_api_v1_conversations__conversation_id__read_post"];
         delete?: never;
         options?: never;
@@ -383,6 +383,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            last_message?: components["schemas"]["LastMessageOut"] | null;
             /** Last Message At */
             last_message_at?: string | null;
             /** Last Seq */
@@ -444,6 +445,41 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * LastMessageOut
+         * @description 会话列表里的"最后一条消息"摘要。
+         *
+         *     正文仍是端到端加密信封（客户端自行解密），服务端只做透传。
+         */
+        LastMessageOut: {
+            /** Content */
+            content: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Sender Id
+             * Format: uuid
+             */
+            sender_id: string;
+            /** Sender Type */
+            sender_type: string;
+            /** Seq */
+            seq: number;
+            /** Status */
+            status: string;
         };
         /** LoginRequest */
         LoginRequest: {

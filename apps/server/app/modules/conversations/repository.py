@@ -160,5 +160,37 @@ class ConversationRepository:
         await self._session.flush()
         return member
 
+    async def last_messages(self, conversation_ids: list[uuid.UUID]) -> dict[uuid.UUID, object]:
+        """批量取每个会话 seq 最大的那条消息（排除已删除）。
+
+        说明：这是**跨模块只读投影**——会话列表需要"最后一条消息"，但
+        conversations 不能反向依赖 messages 服务（会形成循环依赖），因此这里
+        通过模型聚合入口 `app.models` 取 Message 模型做一次聚合查询。
+        等 M1-SYNC 落地后可把该读模型迁到 sync 模块。
+        """
+        if not conversation_ids:
+            return {}
+        from app.models import Message  # 延迟导入：避免 conversations→messages 的导入环
+
+        latest = (
+            select(
+                Message.conversation_id.label("conversation_id"),
+                func.max(Message.seq).label("max_seq"),
+            )
+            .where(
+                Message.conversation_id.in_(conversation_ids),
+                Message.deleted_at.is_(None),
+            )
+            .group_by(Message.conversation_id)
+            .subquery()
+        )
+        statement = select(Message).join(
+            latest,
+            (Message.conversation_id == latest.c.conversation_id)
+            & (Message.seq == latest.c.max_seq),
+        )
+        rows = list((await self._session.execute(statement)).scalars())
+        return {row.conversation_id: row for row in rows}
+
     async def flush(self) -> None:
         await self._session.flush()

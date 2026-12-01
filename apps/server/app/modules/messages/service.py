@@ -18,11 +18,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.errors import ForbiddenError, NotFoundError
 from app.core.events import DomainEvent, get_event_bus
-from app.modules.conversations import ConversationService
+from app.modules.conversations import ConversationService, ReadStateOut
 from app.modules.messages.events import (
     EVENT_MESSAGE_CREATED,
+    EVENT_MESSAGE_READ,
     EVENT_MESSAGE_RECALLED,
     MessageCreatedPayload,
+    MessageReadPayload,
     MessageRecalledPayload,
 )
 from app.modules.messages.models import Message
@@ -140,6 +142,24 @@ class MessageService:
             latest_seq=conversation.last_seq,
             next_before_seq=next_before_seq,
         )
+
+    # ----------------------------------------------------------------- 已读
+    async def mark_read(self, *, user: User, conversation_id: uuid.UUID, seq: int) -> ReadStateOut:
+        """更新已读游标（委托 conversations 维护）并发布 message.read 事件。"""
+        state = await self._conversations.mark_read(
+            user=user, conversation_id=conversation_id, seq=seq
+        )
+        await get_event_bus().publish(
+            DomainEvent(
+                event_type=EVENT_MESSAGE_READ,
+                payload=MessageReadPayload(
+                    conversation_id=conversation_id,
+                    user_id=user.id,
+                    last_read_seq=state.last_read_seq,
+                ),
+            )
+        )
+        return state
 
     # ----------------------------------------------------------------- 撤回
     async def recall(self, *, user: User, message_id: uuid.UUID) -> MessageOut:

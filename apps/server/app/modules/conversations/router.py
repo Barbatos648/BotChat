@@ -15,7 +15,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Path, Response, status
+from fastapi import APIRouter, Path, Response, status
 
 from app.api.deps import CurrentUserDep
 from app.modules.conversations.deps import ConversationServiceDep
@@ -26,7 +26,6 @@ from app.modules.conversations.schemas import (
     ConversationOut,
     ConversationUpdateRequest,
     MemberOut,
-    ReadStateOut,
 )
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
@@ -113,17 +112,3 @@ async def remove_member(
 ) -> Response:
     await service.remove_member(user=user, conversation_id=conversation_id, member_id=member_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@router.post(
-    "/{conversation_id}/read",
-    response_model=ReadStateOut,
-    summary="更新已读游标（只前进）",
-)
-async def mark_read(
-    conversation_id: ConversationId,
-    user: CurrentUserDep,
-    service: ConversationServiceDep,
-    seq: Annotated[int, Body(embed=True, ge=0, description="已读到的 seq")],
-) -> ReadStateOut:
-    return await service.mark_read(user=user, conversation_id=conversation_id, seq=seq)

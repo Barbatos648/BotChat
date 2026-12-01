@@ -185,6 +185,16 @@
             "title": "Id",
             "type": "string"
           },
+          "last_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastMessageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "last_message_at": {
             "anyOf": [
               {
@@ -324,6 +334,59 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LastMessageOut": {
+        "description": "会话列表里的\"最后一条消息\"摘要。\n\n正文仍是端到端加密信封（客户端自行解密），服务端只做透传。",
+        "properties": {
+          "content": {
+            "additionalProperties": true,
+            "title": "Content",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "sender_id": {
+            "format": "uuid",
+            "title": "Sender Id",
+            "type": "string"
+          },
+          "sender_type": {
+            "title": "Sender Type",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "sender_type",
+          "sender_id",
+          "kind",
+          "content",
+          "status",
+          "created_at"
+        ],
+        "title": "LastMessageOut",
         "type": "object"
       },
       "LoginRequest": {
@@ -1582,9 +1645,9 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "更新已读游标（只前进）",
+        "summary": "更新已读游标（只前进）并广播 message.read",
         "tags": [
-          "conversations"
+          "messages"
         ]
       }
     },
