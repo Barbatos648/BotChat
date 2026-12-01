@@ -265,7 +265,27 @@ git push origin v0.1.5
 | `botchat-server-image.tar.gz` + `.sha256` | server-image | `docker load` 后即可运行的服务端镜像 |
 | `botchat-server.exe` + `.sha256` | server-portable | Windows 便携服务端（内置 SQLite 零依赖模式） |
 
-工作流同时保留 Actions **Artifacts**（`botchat-desktop-windows` / `botchat-server-image`），便于不发布 Release 时临时下载。
+工作流同时保留 Actions **Artifacts**（`botchat-desktop-windows` / `botchat-server-image` / `botchat-server-portable`），
+便于不发布 Release 时临时下载。
+
+### 2.4 客户端连接远程服务端（构建期配置）
+
+桌面端在**构建时**读取 `VITE_API_BASE_URL`（及可选的 `VITE_WS_URL`），默认 `http://127.0.0.1:8000`：
+
+```powershell
+# 本地构建：指向远程服务端
+$env:VITE_API_BASE_URL = "https://chat.example.com"
+pnpm build:desktop
+
+# 或使用一键脚本
+powershell -ExecutionPolicy Bypass -File scripts/build-desktop.ps1 -ApiBaseUrl https://chat.example.com
+```
+
+- WS 地址默认自动推导：`https://...` → `wss://.../ws`（也可用 `VITE_WS_URL` 显式覆盖）；
+- **CI 发布包**：在 GitHub 仓库 **Settings → Secrets and variables → Actions → Variables** 添加
+  `VITE_API_BASE_URL`（例如 `https://chat.example.com`），Release 流水线构建安装包时会自动使用；
+  留空则回退 `http://127.0.0.1:8000`；
+- 修改服务端地址后需要**重新构建并分发客户端**（当前为构建期配置，暂无运行期修改入口）。
 
 ---
 
@@ -309,6 +329,20 @@ docker compose -f deploy/compose.prod.yml exec server alembic upgrade head
 ```
 
 访问 `http://<服务器IP>:8000/healthz` 验证。
+
+**公网部署**：不要把 8000 端口直接暴露到公网；建议在前面加 TLS 反代（Caddy / Nginx），只开放 443，
+并把桌面端 `VITE_API_BASE_URL` 指向 `https://<域名>`（WS 会自动使用 `wss://<域名>/ws`）。
+
+Caddy 示例（自动申请 TLS 证书，并自动处理 WebSocket upgrade）：
+
+```caddyfile
+chat.example.com {
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+Nginx 需要为 `/ws` 单独配置 `proxy_http_version 1.1` 与 `Upgrade`/`Connection` 头；
+云服务器安全组/防火墙只放行 80/443，PostgreSQL/Redis 端口不要对公网开放。
 
 ### 3.4 便携式服务端 exe（Windows，SQLite 零依赖）
 

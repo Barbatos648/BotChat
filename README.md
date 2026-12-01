@@ -200,6 +200,9 @@ powershell -ExecutionPolicy Bypass -File scripts/build-desktop.ps1 -Sign -CertTh
 
 产物位于 `apps/desktop/src-tauri/target/release/bundle/`（NSIS `*.exe` / MSI `*.msi`）。
 安装器已内置前置处理：WebView2 缺失时自动安装、安装/卸载前关闭运行中的旧实例、当前用户安装（免管理员）、中文界面。
+> 客户端默认连接本机服务端 `http://127.0.0.1:8000`；要连接远程服务器，构建时设置
+> `VITE_API_BASE_URL`（详见 [docs/BUILD.md](docs/BUILD.md) §2.4）。
+
 完整构建、签名与发布说明见 [docs/BUILD.md](docs/BUILD.md)。
 
 ### 5. 质量检查

@@ -79,6 +79,11 @@ jobs:
         env:
           # 可选：时间戳服务器（正式证书建议设置，例如 http://timestamp.digicert.com）
           BOTCHAT_TIMESTAMP_URL: ${{ vars.BOTCHAT_TIMESTAMP_URL }}
+          # 可选：把安装包指向远程服务端（在仓库 Settings → Secrets and variables → Variables 配置）
+          #   例如 VITE_API_BASE_URL=https://chat.example.com
+          #   WS 地址默认由 API 地址推导（https → wss），也可用 VITE_WS_URL 覆盖
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_WS_URL: ${{ vars.VITE_WS_URL }}
         run: |
           # 若上一步导入了证书，脚本会通过 BOTCHAT_CERT_THUMBPRINT 自动签名
           ./scripts/build-desktop.ps1 -SkipChecks
