@@ -272,6 +272,52 @@
       "title": "AuthOkServerEvent",
       "type": "object"
     },
+    "CipherEnvelope": {
+      "additionalProperties": false,
+      "description": "客户端加密信封：服务端只校验结构，不具备解密能力。",
+      "properties": {
+        "alg": {
+          "description": "加密算法标识",
+          "maxLength": 64,
+          "minLength": 3,
+          "title": "Alg",
+          "type": "string"
+        },
+        "body": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "密文正文 {iv, ct}（base64）",
+          "title": "Body",
+          "type": "object"
+        },
+        "keys": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "description": "按接收者分发的被包装会话密钥 {<用户ID>: {epk, iv, ct}}",
+          "title": "Keys",
+          "type": "object"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "description": "信封版本",
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "alg",
+        "body",
+        "keys"
+      ],
+      "title": "CipherEnvelope",
+      "type": "object"
+    },
     "ErrorServerEvent": {
       "additionalProperties": false,
       "properties": {
@@ -757,7 +803,7 @@
       "type": "object"
     },
     "MessageObject": {
-      "description": "正式消息（已持久化、有会话内 seq）。",
+      "description": "正式消息（已持久化、有会话内 seq）。\n\n`content` 是客户端加密信封（E2EE），服务端只做结构校验、原样透传，\n与 REST `MessageOut.content` 保持同一语义（见 docs/data-model.md §8）。",
       "properties": {
         "ai": {
           "anyOf": [
@@ -783,7 +829,7 @@
           "title": "Client Msg Id"
         },
         "content": {
-          "$ref": "#/$defs/TextContent"
+          "$ref": "#/$defs/CipherEnvelope"
         },
         "conversation_id": {
           "format": "uuid",
@@ -997,7 +1043,8 @@
           "type": "string"
         },
         "content": {
-          "$ref": "#/$defs/TextContent"
+          "$ref": "#/$defs/CipherEnvelope",
+          "description": "端到端加密信封：WS 与 REST 使用同一结构"
         },
         "conversation_id": {
           "format": "uuid",
@@ -1511,22 +1558,6 @@
         "data"
       ],
       "title": "SyncRequiredServerEvent",
-      "type": "object"
-    },
-    "TextContent": {
-      "description": "v1 唯一的消息内容类型；后续 image/file 等按 kind 扩展。",
-      "properties": {
-        "text": {
-          "maxLength": 16384,
-          "minLength": 1,
-          "title": "Text",
-          "type": "string"
-        }
-      },
-      "required": [
-        "text"
-      ],
-      "title": "TextContent",
       "type": "object"
     },
     "TypingServerData": {

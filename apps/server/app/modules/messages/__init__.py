@@ -20,7 +20,7 @@ from app.modules.messages.schemas import (
     MessagePageOut,
     MessageSendRequest,
 )
-from app.modules.messages.service import MessageService
+from app.modules.messages.service import MessageService, SendOutcome
 
 __all__ = [
     "EVENT_MESSAGE_CREATED",
@@ -36,4 +36,5 @@ __all__ = [
     "MessageRepository",
     "MessageSendRequest",
     "MessageService",
+    "SendOutcome",
 ]

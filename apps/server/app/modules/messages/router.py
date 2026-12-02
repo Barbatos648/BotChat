@@ -39,7 +39,8 @@ async def send_message(
     user: CurrentUserDep,
     service: MessageServiceDep,
 ) -> MessageOut:
-    return await service.send(user=user, conversation_id=conversation_id, payload=payload)
+    outcome = await service.send(user=user, conversation_id=conversation_id, payload=payload)
+    return outcome.message
 
 
 @router.get(

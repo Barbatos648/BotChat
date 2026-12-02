@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import structlog
@@ -43,6 +44,18 @@ DEFAULT_LIMIT = 50
 MAX_LIMIT = 100
 
 
+@dataclass(frozen=True, slots=True)
+class SendOutcome:
+    """发送结果。
+
+    `duplicate=True` 表示命中 `client_msg_id` 幂等：没有产生新消息、没有发事件，
+    `message` 是之前已入库的那条。WS 回执据此告诉客户端「不要重复建气泡」。
+    """
+
+    message: MessageOut
+    duplicate: bool
+
+
 class MessageService:
     def __init__(self, session: AsyncSession, settings: Settings) -> None:
         self._session = session
@@ -53,7 +66,7 @@ class MessageService:
     # ----------------------------------------------------------------- 发送
     async def send(
         self, *, user: User, conversation_id: uuid.UUID, payload: MessageSendRequest
-    ) -> MessageOut:
+    ) -> SendOutcome:
         """发送消息：校验成员 → 幂等查询 → 事务内分配 seq → 入库 → 发事件。"""
         await self._conversations.require_member(
             user=user, conversation_id=conversation_id, action="message.send"
@@ -67,7 +80,7 @@ class MessageService:
                 client_msg_id=payload.client_msg_id,
             )
             if existing is not None:
-                return MessageOut.model_validate(existing)
+                return SendOutcome(message=MessageOut.model_validate(existing), duplicate=True)
 
         now = datetime.now(UTC)
         # seq 由 conversations 模块在行锁内分配（并发下不重号）
@@ -95,15 +108,18 @@ class MessageService:
                     seq=seq,
                     sender_type="user",
                     sender_id=user.id,
+                    sender_display_name=user.display_name,
+                    sender_avatar_url=user.avatar_url,
                     kind=message.kind,
                     content=message.content,
                     client_msg_id=message.client_msg_id,
+                    reply_to_message_id=message.reply_to_message_id,
                     created_at=message.created_at,
                     recipient_ids=recipients,
                 ),
             )
         )
-        return MessageOut.model_validate(message)
+        return SendOutcome(message=MessageOut.model_validate(message), duplicate=False)
 
     # ----------------------------------------------------------------- 历史
     async def list_page(
@@ -149,6 +165,7 @@ class MessageService:
         state = await self._conversations.mark_read(
             user=user, conversation_id=conversation_id, seq=seq
         )
+        recipients = await self._other_member_ids(conversation_id, user.id)
         await get_event_bus().publish(
             DomainEvent(
                 event_type=EVENT_MESSAGE_READ,
@@ -156,6 +173,7 @@ class MessageService:
                     conversation_id=conversation_id,
                     user_id=user.id,
                     last_read_seq=state.last_read_seq,
+                    recipient_ids=recipients,
                 ),
             )
         )

@@ -20,11 +20,12 @@ from app.api.ws import router as ws_router
 from app.core.config import Settings, get_settings
 from app.core.db import Base, dispose_engine, get_engine, init_engine
 from app.core.errors import install_exception_handlers
-from app.core.events import get_event_bus
+from app.core.events import get_event_bus, reset_event_bus
 from app.core.logging import RequestContextMiddleware, configure_logging
 from app.core.principals import get_principal_registry, reset_principal_registry
 from app.core.redis import close_redis, init_redis
 from app.core.tasking import InlineTaskQueue
+from app.modules.realtime import register_event_handlers, unregister_event_handlers
 from app.modules.realtime.manager import get_connection_manager
 from app.modules.users.principal import UserPrincipalProvider
 
@@ -53,6 +54,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         reset_principal_registry()
         get_principal_registry().register(UserPrincipalProvider())
 
+        # 实时推送：订阅 messages 的领域事件（message.created / message.read）。
+        # 先清空再注册，保证同一进程内多次 create_app（测试）不会重复订阅。
+        reset_event_bus()
+        register_event_handlers()
+
         task_queue = InlineTaskQueue()
         await task_queue.start()
         app.state.task_queue = task_queue
@@ -67,6 +73,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            unregister_event_handlers()
             await task_queue.stop()
             await close_redis()
             await dispose_engine()
