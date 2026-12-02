@@ -63,7 +63,8 @@ pnpm gateway:dev     # cargo run（debug）
 
 ## 待办
 
-1. **契约同步（M1-RT-5）**：`contracts/ws-events.v1.json` 里 `MessageSendData.content` 仍是
-   `TextContent{text}`（明文），需要按 E2EE 改为密文信封，并重新生成 `packages/ws-protocol` 类型。
+1. **契约同步（✅ 已完成）**：`contracts/ws-events.v1.json` 的 `content` 已随 M1-RT 改为
+   `CipherEnvelope`（REST 与 WS 一致）；Rust 网关原样透传，客户端需发送密文信封。
 2. **集成测试**：补 Rust 集成测试（tokio + tokio-tungstenite），并补网关与桌面端的联调脚本。
 3. **补齐事件**：`sync.required`、`presence.update`、`ai.*`（M2）、慢消费者背压（`WS_CLOSE_SLOW_CONSUMER`）。
+4. **收敛入口（M1-RT-6，未完成）**：与 `apps/server/realtime` 收敛为单一 WS 入口，避免两套 `/ws` 同时对外。

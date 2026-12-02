@@ -141,17 +141,20 @@ def _envelope(recipient_ids: list[str], *, marker: str = "cipher") -> dict[str, 
 
 
 def _send_frame(
-    conversation_id: str, client_msg_id: str, content: dict[str, Any]
+    conversation_id: str,
+    client_msg_id: str,
+    content: dict[str, Any],
+    mentions: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    return _frame(
-        "message.send",
-        {
-            "conversation_id": conversation_id,
-            "client_msg_id": client_msg_id,
-            "kind": "text",
-            "content": content,
-        },
-    )
+    data: dict[str, Any] = {
+        "conversation_id": conversation_id,
+        "client_msg_id": client_msg_id,
+        "kind": "text",
+        "content": content,
+    }
+    if mentions is not None:
+        data["mentions"] = mentions
+    return _frame("message.send", data)
 
 
 def _read_frame(conversation_id: str, last_read_seq: int) -> dict[str, Any]:
@@ -330,6 +333,30 @@ async def test_message_send_rejects_unknown_conversation(app: Any, client: Async
 # ---------------------------------------------------------------------------
 # message.read
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.integration
+async def test_message_send_rejects_mentions_for_now(app: Any, client: AsyncClient) -> None:
+    alice = await _register(client, "alice")
+    bob = await _register(client, "bob")
+    conversation_id = await _direct_conversation(client, alice, bob)
+    envelope = _envelope([alice["user"]["id"], bob["user"]["id"]])
+
+    async with (
+        WSClient(app, alice["tokens"]["access_token"]) as alice_ws,
+        WSClient(app, bob["tokens"]["access_token"]) as bob_ws,
+    ):
+        alice_ws.send(
+            _send_frame(
+                conversation_id,
+                "client-msg-mention1",
+                envelope,
+                mentions=[{"principal_type": "user", "principal_id": bob["user"]["id"]}],
+            )
+        )
+        error = await alice_ws.wait_for("error")
+        assert error["data"]["code"] == "VALIDATION_ERROR"
+        assert bob_ws.ws.of_type("message.created") == []
 
 
 @pytest.mark.integration

@@ -1,4 +1,4 @@
-﻿# BotChat
+# BotChat
 
 [![CI](https://github.com/dasixasdw/BotChat/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dasixasdw/BotChat/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/dasixasdw/BotChat?include_prereleases&label=release)](https://github.com/dasixasdw/BotChat/releases)
@@ -266,4 +266,3 @@ node scripts/smoke.mjs         # 服务端启动后的端到端冒烟（注册/�
 ## 许可证
 
 暂未选定开源协议。在补充 LICENSE 前，仓库内容默认为「保留所有权利」；如需引用或使用请联系维护者。
-

@@ -37,7 +37,11 @@ logger = structlog.get_logger(__name__)
 
 
 async def _on_message_created(event: DomainEvent) -> None:
-    """新消息 → 投递给会话内其他成员（发送者的其他端也会收到，用于多端同步）。"""
+    """新消息 → 投递给会话内其他成员。
+
+    发送者当前连接只接收 `message.ack`（这里不重复投递）；单端登录策略下发送者没有其他在线端，
+    多端策略（M3）再决定是否向发送者的其他连接补发。
+    """
     payload = event.payload
     if not isinstance(payload, MessageCreatedPayload):
         return

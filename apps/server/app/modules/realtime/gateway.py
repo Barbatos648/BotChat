@@ -251,6 +251,10 @@ async def _handle_message_send(
     """发送消息：委托 messages 服务（权限 / seq / 幂等）→ 回执；广播由 dispatcher 完成。"""
     data = event.data
 
+    if data.mentions:
+        # mentions 需要 M2 Bot 触发策略与 REST 契约支持；静默丢弃会误导客户端，先显式拒绝
+        raise ValidationError("mentions 暂未支持（M2 随 Bot 触发策略实现）")
+
     async with get_sessionmaker()() as session:
         user = await UserService(session).get_by_id(connection.user_id)
         outcome = await MessageService(session, settings).send(

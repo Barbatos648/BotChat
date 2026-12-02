@@ -1,4 +1,4 @@
-﻿# BotChat 开发任务清单（TODO）
+# BotChat 开发任务清单（TODO）
 
 > 面向所有贡献者的公开任务板：按 **里程碑 → 模块** 组织，每一项都可直接拆成 Issue / PR。
 > 完成一项就把 `- [ ]` 改成 `- [x]`；提交信息与 PR 描述请引用任务编号（如 `M1-MSG-2`）。
@@ -84,6 +84,7 @@
     重复 `client_msg_id` 时回执 `duplicate=true`，且不重复广播；
   - 领域事件载荷补齐 `sender_display_name` / `sender_avatar_url` / `recipient_ids`，
     让 realtime 在事件回调里**不需要再查库**（避免在已提交事务的回调里嵌套事务）。
+
 ### M1-SYNC · sync 增量同步模块（🚧，新增）
 
 - **路径**：`apps/server/app/modules/sync/`（M1 新建）
