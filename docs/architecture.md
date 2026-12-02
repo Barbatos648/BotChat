@@ -257,7 +257,7 @@ apps/server/app/
 | `conversations` | 会话、成员、角色、置顶/免打扰 | service + REST | core/principals | 🟡 M0 仅模型，M1 补实现 |
 | `messages` | 消息写入、序号、幂等、编辑/撤回、已读 | service + REST | conversations | 🟡 M0 仅模型，M1 补实现 |
 | `realtime` | WS 事件契约、连接注册、鉴权网关、投递 | gateway | conversations, presence | 🟡 M0 契约+鉴权/心跳，M1 业务事件 |
-| `sync` | 增量同步游标、离线补拉 | REST | messages, conversations | ⬜ M1 |
+| `sync` | 增量同步游标、离线补拉 | REST | messages, conversations | ✅ M1（服务端） |
 | `presence` | 在线状态、输入中 | 事件 + 查询 | core | ⬜ M2 |
 | `bots` | Bot CRUD、会话绑定、触发策略、指令 | service + REST | conversations | ⬜ M2 |
 | `ai` | Provider 适配、上下文、流式运行、工具 | service + events | bots, messages, usage | ⬜ M2 |
@@ -646,7 +646,7 @@ flowchart LR
 
 | 里程碑 | 内容 |
 | --- | --- |
-| M1（剩余） | WS 业务事件与 gateway 收敛、离线增量同步、桌面聊天界面、客户端同步内核、e2e 链路 |
+| M1（剩余） | gateway 入口收敛（M1-RT-6）、桌面聊天界面、客户端同步内核、e2e 链路 |
 | M2 | Bot 管理与会话绑定、OpenAI 兼容 Provider、流式回复 |
 | M3 | 群聊、附件、通知、限流、审计、自动更新 |
 | M4 | RAG 知识库、工具调用/MCP、多 Bot 编排、多端复用 |

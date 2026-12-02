@@ -20,18 +20,19 @@ NSIS *-setup.exe（当前用户安装、免管理员）或 MSI（机器级安装
 
 ## 当前状态
 
-**M0 工程底座已完成，M1 服务端已合入**：Monorepo、认证链路、数据模型与迁移、实时通信契约、契约生成流水线、桌面端骨架、安装器与签名流水线、CI 均已落地并有自动化验证；
-M1 的会话/消息服务、会话内权限矩阵、E2EE 密钥分发（公钥接口 + 密文信封）已合并进 `main`。
-下一步为 **M1 剩余部分：WS 业务事件、离线增量同步、桌面聊天界面**。任务清单见 **[TODO.md](TODO.md)**。
+**M0 工程底座已完成，M1 服务端已完整合入**：Monorepo、认证链路、数据模型与迁移、实时通信契约、契约生成流水线、桌面端骨架、安装器与签名流水线、CI 均已落地并有自动化验证；
+M1 的会话/消息服务、会话内权限矩阵、E2EE 密钥分发（公钥接口 + 密文信封）、实时业务事件（M1-RT）、增量同步（M1-SYNC）均已合并进 `main`（服务端 82 tests + E2E smoke 覆盖）。
+下一步为 **M1 剩余部分：桌面聊天界面与客户端同步内核（M1-UI / M1-CC / M1-E2E）**。任务清单见 **[TODO.md](TODO.md)**。
 
 | 已完成 | 待开发（详见 TODO.md） |
 | --- | --- |
-| Monorepo 工程底座（pnpm workspace + uv + CI） | 🚧 M1 剩余：WS 业务事件 / 离线同步 / 桌面聊天界面 / 客户端同步内核 |
+| Monorepo 工程底座（pnpm workspace + uv + CI） | 🚧 M1 剩余：桌面聊天界面 / 客户端同步内核 / e2e 链路 |
 | 服务端 core（配置、日志、DB、Redis 降级、事件总线、任务队列、存储抽象） | ⬜ M2：Bot 管理、OpenAI 兼容 Provider、流式回复、运行记录 |
 | 认证：注册、登录、JWT、refresh 轮换、单端登录、登出 | ⬜ M3：群聊、附件、通知、限流、审计、自动更新 |
 | 用户资料与 Principal 主体抽象 | ⬜ M4：RAG 知识库、工具调用/MCP、多端复用 |
 | 数据模型与 Alembic 迁移（含 `users.public_key` E2EE 扩展） | |
-| M1 服务端：conversations / messages 模块、会话内权限矩阵、E2EE 密文信封与公钥分发 | |
+| M1 服务端：conversations / messages / sync 模块、会话内权限矩阵、E2EE 密文信封与公钥分发 | |
+| M1 实时与同步：WS 业务事件（message.send/read、typing）与增量同步（/sync/state、/sync/after） | |
 | WebSocket v1 事件契约（20 个事件）、鉴权与心跳网关、单实例保护、启动失败日志 | |
 | 契约流水线：OpenAPI + WS Schema → TypeScript 类型，CI 防漂移 | |
 | 桌面端：Tauri 2 + React 19 + TypeScript + Tailwind；登录/注册、聊天占位页、平台适配层、WS 客户端内核 | |
@@ -51,7 +52,7 @@ M1 的会话/消息服务、会话内权限矩阵、E2EE 密钥分发（公钥�
 | conversations | 会话、成员、置顶/免打扰、已读游标、列表聚合 | ✅ 已完成（M1 服务端） | M1-CONV |
 | messages | 消息写入、`seq`、幂等、历史分页、已读、撤回 | ✅ 已完成（M1 服务端） | M1-MSG |
 | realtime | WS 契约与鉴权、`message.send`/`read`、`typing` 投递与 E2EE 密文信道 | ✅ 已完成（M1-RT，RT-6 另计） | M1-RT |
-| sync | 增量同步、离线补拉 | 🚧 待开发（M1 剩余） | M1-SYNC |
+| sync | 增量同步、离线补拉（`/sync/state` + `/sync/after`，分页/游标过期全量重建） | ✅ 已完成（M1 服务端） | M1-SYNC |
 | presence | 在线状态、输入中 | ⬜ 待开发（M2） | M2-PRES |
 | bots | Bot CRUD、会话绑定、触发策略 | ⬜ 待开发（M2） | M2-BOT |
 | ai | Provider、上下文、流式运行 | ⬜ 待开发（M2） | M2-AI / M2-RUN |
@@ -247,7 +248,7 @@ node scripts/smoke.mjs         # 服务端启动后的端到端冒烟（注册/�
 | 阶段 | 内容 | 状态 |
 | --- | --- | --- |
 | M0 | 工程底座、认证链路、数据模型、契约流水线、桌面骨架、安装与签名、CI | ✅ 已完成 |
-| M1 | 单聊会话、消息收发（WS）、`seq`/幂等、离线补拉、已读、桌面聊天界面 | 🚧 进行中：服务端已完成，WS / 同步 / 桌面待做（[TODO.md](TODO.md)） |
+| M1 | 单聊会话、消息收发（WS）、`seq`/幂等、离线补拉、已读、桌面聊天界面 | 🚧 进行中：服务端已完成（含 WS/同步），桌面与客户端同步内核待做（[TODO.md](TODO.md)） |
 | M2 | Bot 管理与会话绑定、OpenAI 兼容 Provider、流式回复、运行记录 | ⬜ 待开发（计划） |
 | M3 | 群聊、附件、通知、限流、审计、自动更新 | ⬜ 待开发（计划） |
 | M4 | RAG 知识库、工具调用/MCP、多 Bot 编排、Web/移动端复用 | ⬜ 待开发（长期） |

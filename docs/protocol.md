@@ -250,6 +250,7 @@ sequenceDiagram
   C->>C: 合并入库 → 刷新界面
 ```
 
+- 服务端同时提供 `GET /api/v1/sync/after?cursor=`：一次拉取多会话增量（上图的逐会话补拉仍可用于精细控制）；
 - 同步完成前 WS 仍可接收实时事件；但若事件 `seq` 造成缺口，按 §6.2 触发补拉；
 - 服务端可能在 `auth.ok` 后立即下发 `sync.required`（服务端认为客户端落后太多时）；
 - 冷启动优先渲染本地库（离线可用），同步在后台进行。
@@ -258,9 +259,23 @@ sequenceDiagram
 
 | 接口 | 说明 |
 | --- | --- |
-| `GET /api/v1/sync/state` | 会话列表 + 各会话 `last_seq` / `unread` + `server_time` |
-| `GET /api/v1/conversations/{id}/messages?after_seq=&limit=` | 按 seq 升序补拉，`limit` 最大 200 |
+| `GET /api/v1/sync/state` | 同步基线：会话列表 + 各会话 `last_seq` / `last_read_seq` / `unread` + `server_time` + 不透明游标 |
+| `GET /api/v1/sync/after?cursor=&limit=` | 游标之后的新消息与会话变更；返回新游标 + `has_more` + `full_resync_required` |
+| `GET /api/v1/conversations/{id}/messages?after_seq=&limit=` | 单会话补拉（低层接口，用于精细控制/调试） |
 | `GET /api/v1/conversations/{id}/messages?before_seq=&limit=` | 历史向上翻页 |
+
+游标与增量规则：
+
+- 游标是服务端签发的不透明字符串（base64url），客户端**只回传、不解析**；
+- `state` 的游标以「每个会话当前 `last_seq`」为基线；`after` 返回该基线之后的新消息，
+  消息按会话分组、组内按 `seq` 升序；
+- **幂等**：重复回传同一游标返回相同内容，客户端按 `(conversation_id, seq)` 去重即可保证不丢不重；
+- **分页上限**：每会话 `limit`（默认 50、最大 100）、全局 `SYNC_MAX_TOTAL_MESSAGES`（默认 300）、
+  会话数 `SYNC_MAX_CONVERSATIONS`（默认 200）；触发上限时 `has_more=true`，用返回的新游标继续循环；
+- **过期策略**：游标有效期 `SYNC_CURSOR_TTL_SECONDS`（默认 7 天），过期或会话数超限时
+  `full_resync_required=true`，客户端重新调用 `state` 全量重建本地基线；
+- 新会话与元数据变化（标题等）会出现在 `after.conversations`；`last_read_seq` / `unread` 与
+  `conversation_members.last_read_seq` 同源（M1-SYNC-4）。
 
 ---
 

@@ -75,6 +75,16 @@ class Settings(BaseSettings):
     #: typing.start 的最小间隔（毫秒）：与 docs/protocol.md「节流 ≥1s」一致
     ws_typing_min_interval_ms: int = 1000
 
+    # --- 增量同步（M1-SYNC） ---
+    #: 同步游标有效期（秒）：超过后 /sync/after 返回 full_resync_required
+    sync_cursor_ttl_seconds: int = 7 * 24 * 60 * 60
+    #: 每个会话单次补拉的消息上限（请求 limit 不能超过 100）
+    sync_messages_per_conversation: int = 50
+    #: 单次 /sync/after 返回的消息总数上限（跨会话）
+    sync_max_total_messages: int = 300
+    #: 会话数超过该值时 /sync/after 要求全量重建（M1 单机规模）
+    sync_max_conversations: int = 200
+
     # --- 日志 ---
     log_level: str = "INFO"
     log_json: bool = True

@@ -401,7 +401,7 @@ pnpm build:desktop
 
 ```powershell
 pnpm verify                 # lint + typecheck + test + 契约零漂移
-node scripts/smoke.mjs      # 服务端起好后跑端到端冒烟
+node scripts/smoke.mjs      # 服务端起好后跑端到端冒烟（含 M1-SYNC 增量同步）
 powershell -ExecutionPolicy Bypass -File scripts/build-desktop.ps1
 ```
 

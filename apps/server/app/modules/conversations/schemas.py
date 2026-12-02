@@ -93,6 +93,7 @@ class ConversationOut(BaseModel):
     avatar_url: str | None = None
     owner_id: uuid.UUID | None = None
     last_seq: int
+    last_read_seq: int = Field(default=0, ge=0, description="当前用户在该会话的已读游标")
     last_message_at: datetime | None = None
     created_at: datetime
     updated_at: datetime

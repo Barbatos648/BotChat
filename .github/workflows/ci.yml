@@ -52,6 +52,8 @@ jobs:
         run: uv run --directory apps/server mypy app
       - name: Pytest
         run: uv run --directory apps/server pytest
+      - name: Sync integration tests（M1-SYNC）
+        run: uv run --directory apps/server pytest tests/integration/test_sync_api.py -q
       - name: Alembic migrations（真实 PG：upgrade → check → downgrade）
         run: |
           uv run --directory apps/server alembic upgrade head
@@ -152,7 +154,7 @@ jobs:
         working-directory: apps/gateway
 
   smoke:
-    name: E2E smoke (SQLite)
+    name: E2E smoke (SQLite · 含 M1-SYNC)
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: sqlite+aiosqlite:///./botchat-smoke.db
@@ -170,7 +172,7 @@ jobs:
           node-version: 24
       - name: Install Python deps
         run: uv python install 3.13 && uv sync --directory apps/server --frozen
-      - name: E2E smoke（启动 SQLite 服务端 → scripts/smoke.mjs）
+      - name: E2E smoke（启动 SQLite 服务端 → scripts/smoke.mjs，含增量同步）
         run: |
           uv run --directory apps/server uvicorn app.main:app --host 127.0.0.1 --port 8000 \
             > /tmp/botchat-server.log 2>&1 &

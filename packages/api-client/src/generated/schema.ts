@@ -230,6 +230,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sync/after": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 增量补拉：游标之后的新消息与会话变更 */
+        get: operations["sync_after_api_v1_sync_after_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 同步基线：会话列表 + 各会话 seq/未读 + 游标 */
+        get: operations["sync_state_api_v1_sync_state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{user_id}/public-key": {
         parameters: {
             query?: never;
@@ -386,6 +420,12 @@ export interface components {
             last_message?: components["schemas"]["LastMessageOut"] | null;
             /** Last Message At */
             last_message_at?: string | null;
+            /**
+             * Last Read Seq
+             * @description 当前用户在该会话的已读游标
+             * @default 0
+             */
+            last_read_seq: number;
             /** Last Seq */
             last_seq: number;
             /**
@@ -649,6 +689,97 @@ export interface components {
              * @description 登录名：3-32 位小写字母/数字/下划线
              */
             username: string;
+        };
+        /**
+         * SyncAfterOut
+         * @description `GET /sync/after`：游标之后的增量数据。
+         *
+         *     - `full_resync_required=True`：游标过期/无效或数据量过大，客户端应重新调用 `/sync/state`；
+         *     - `has_more=True`：单次上限截断，客户端用返回的 `cursor` 继续循环拉取；
+         *     - 重复回传同一游标会返回相同内容，客户端按 `(conversation_id, seq)` 去重即可。
+         */
+        SyncAfterOut: {
+            /**
+             * Conversations
+             * @description 有变更（新会话/新消息/元数据变化）的会话摘要
+             */
+            conversations?: components["schemas"]["ConversationOut"][];
+            /**
+             * Cursor
+             * @description 下一次 /sync/after 应回传的新游标
+             */
+            cursor: string;
+            /**
+             * Full Resync Required
+             * @default false
+             */
+            full_resync_required: boolean;
+            /**
+             * Has More
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Messages
+             * @description 按会话分组的增量消息
+             */
+            messages?: components["schemas"]["SyncConversationBatch"][];
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+        };
+        /**
+         * SyncConversationBatch
+         * @description 一个会话的增量消息页。
+         */
+        SyncConversationBatch: {
+            /**
+             * Conversation Id
+             * Format: uuid
+             */
+            conversation_id: string;
+            /**
+             * Has More
+             * @description 该会话是否还有更早未拉取的消息
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Items
+             * @description 按 seq 升序的新消息
+             */
+            items?: components["schemas"]["MessageOut"][];
+            /**
+             * Latest Seq
+             * @description 会话当前最大 seq，客户端据此判断是否落后
+             */
+            latest_seq: number;
+        };
+        /**
+         * SyncStateOut
+         * @description `GET /sync/state`：同步基线（会话列表 + 各会话 seq/未读 + 不透明游标）。
+         */
+        SyncStateOut: {
+            /** Conversations */
+            conversations: components["schemas"]["ConversationOut"][];
+            /**
+             * Cursor
+             * @description 不透明同步游标，原样回传给 /sync/after
+             */
+            cursor: string;
+            /**
+             * Server Time
+             * Format: date-time
+             * @description 服务端时间（用于客户端时钟校正）
+             */
+            server_time: string;
+            /**
+             * Total
+             * @description 当前用户可见的会话总数
+             */
+            total: number;
         };
         /** TokenPair */
         TokenPair: {
@@ -1260,6 +1391,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_after_api_v1_sync_after_get: {
+        parameters: {
+            query: {
+                /** @description 不透明同步游标：由 /sync/state 或上一次 /sync/after 返回 */
+                cursor: string;
+                /** @description 每个会话最多补拉的消息数（默认取服务端配置） */
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncAfterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_state_api_v1_sync_state_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncStateOut"];
                 };
             };
         };

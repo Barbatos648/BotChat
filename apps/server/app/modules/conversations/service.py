@@ -262,6 +262,7 @@ class ConversationService:
             avatar_url=conversation.avatar_url,
             owner_id=conversation.owner_id,
             last_seq=conversation.last_seq,
+            last_read_seq=member.last_read_seq,
             last_message_at=conversation.last_message_at,
             created_at=conversation.created_at,
             updated_at=conversation.updated_at,

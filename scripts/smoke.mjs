@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
- * M0 端到端冒烟脚本（服务端需先启动）。
+ * 端到端冒烟脚本（服务端需先启动）。
  *
  * 覆盖：healthz → 就绪探针 → 注册 → Bearer 鉴权 /me → refresh 轮换 →
- *       旧 refresh 失效 → WS 握手 auth.ok + 心跳 pong → 登出 → access token 失效。
+ *       旧 refresh 失效 → WS 握手 auth.ok + 心跳 pong →
+ *       M1-SYNC 增量同步（state 基线 / after 分页补拉不丢不重 / 已读对齐 / 过期游标）→
+ *       登出 → access token 失效。
  *
  * 用法：
  *   node scripts/smoke.mjs
@@ -153,6 +155,140 @@ async function main() {
 
   await wsProbe(refreshed.body.access_token);
   pass('WS 握手 auth.ok + 心跳 pong 通过');
+
+  // ---------------------------------------------------------------- M1-SYNC
+  const aliceAccess = refreshed.body.access_token;
+  const bobName = `smoke_bob_${Date.now().toString(36)}`;
+  const bob = await call('/api/v1/auth/register', {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({ username: bobName, password }),
+  });
+  assert(bob.status === 201, `注册第二个用户应返回 201，实际 ${bob.status}`, bob.body);
+  const aliceId = registered.body.user.id;
+  const bobId = bob.body.user.id;
+
+  const conversation = await call('/api/v1/conversations', {
+    method: 'POST',
+    headers: { ...jsonHeaders, ...authHeaders(aliceAccess) },
+    body: JSON.stringify({ type: 'direct', member_ids: [bobId] }),
+  });
+  assert(conversation.status === 201, `创建会话应返回 201，实际 ${conversation.status}`, conversation.body);
+  const conversationId = conversation.body.id;
+
+  const envelope = (marker) => ({
+    v: 1,
+    alg: 'P256-ECDH-HKDF-SHA256+A256GCM',
+    body: { iv: 'aXYtMDAwMDAwMDA=', ct: `Y3Q-${marker}` },
+    keys: Object.fromEntries(
+      [aliceId, bobId].map((recipient) => [
+        recipient,
+        { epk: 'ZXBr', iv: 'aXY=', ct: `d3JhcHBlZC0${marker}` },
+      ]),
+    ),
+  });
+
+  const baseline = await call('/api/v1/sync/state', { headers: authHeaders(aliceAccess) });
+  assert(
+    baseline.status === 200 && typeof baseline.body.cursor === 'string',
+    `/sync/state 应返回游标，实际 ${baseline.status}`,
+    baseline.body,
+  );
+  assert(baseline.body.total === 1, '基线应包含 1 个会话', baseline.body);
+  pass(`sync/state 基线（${baseline.body.total} 个会话，last_seq=0）`);
+
+  for (let index = 0; index < 2; index += 1) {
+    const sent = await call(`/api/v1/conversations/${conversationId}/messages`, {
+      method: 'POST',
+      headers: { ...jsonHeaders, ...authHeaders(aliceAccess) },
+      body: JSON.stringify({
+        client_msg_id: `smoke-sync-${index}`,
+        kind: 'text',
+        content: envelope(`sync${index}`),
+      }),
+    });
+    assert(sent.status === 201, `补拉场景发送消息失败（${sent.status}）`, sent.body);
+  }
+
+  // limit=1：第一页只给 seq=1 且 has_more=true
+  const firstPage = await call(
+    `/api/v1/sync/after?cursor=${encodeURIComponent(baseline.body.cursor)}&limit=1`,
+    { headers: authHeaders(aliceAccess) },
+  );
+  assert(
+    firstPage.status === 200 && firstPage.body.full_resync_required === false,
+    `/sync/after 第一页失败（${firstPage.status}）`,
+    firstPage.body,
+  );
+  assert(firstPage.body.has_more === true, 'limit=1 时第一页应 has_more=true', firstPage.body);
+  const firstSeqs = firstPage.body.messages.flatMap((batch) =>
+    batch.items.map((item) => item.seq),
+  );
+  assert(JSON.stringify(firstSeqs) === '[1]', '第一页应只有 seq=1', firstSeqs);
+
+  // 第二页：seq=2，收敛
+  const secondPage = await call(
+    `/api/v1/sync/after?cursor=${encodeURIComponent(firstPage.body.cursor)}&limit=1`,
+    { headers: authHeaders(aliceAccess) },
+  );
+  assert(secondPage.status === 200, `/sync/after 第二页失败（${secondPage.status}）`, secondPage.body);
+  const secondSeqs = secondPage.body.messages.flatMap((batch) =>
+    batch.items.map((item) => item.seq),
+  );
+  assert(JSON.stringify(secondSeqs) === '[2]', '第二页应只有 seq=2', secondSeqs);
+  assert(secondPage.body.has_more === false, '第二页应 has_more=false', secondPage.body);
+
+  const caughtUp = await call(
+    `/api/v1/sync/after?cursor=${encodeURIComponent(secondPage.body.cursor)}`,
+    { headers: authHeaders(aliceAccess) },
+  );
+  assert(caughtUp.status === 200, `/sync/after 收敛检查失败（${caughtUp.status}）`, caughtUp.body);
+  assert(caughtUp.body.messages.length === 0, '追平后不应再有消息（不重复下发）', caughtUp.body);
+  pass('sync/after 分页补拉不丢不重（seq 1 → 2 → 收敛）');
+
+  // 已读游标对齐（M1-SYNC-4）
+  const bobState = await call('/api/v1/sync/state', {
+    headers: authHeaders(bob.body.tokens.access_token),
+  });
+  assert(bobState.status === 200, 'bob /sync/state 失败', bobState.body);
+  const bobConversation = bobState.body.conversations.find((item) => item.id === conversationId);
+  assert(bobConversation?.unread === 2 && bobConversation?.last_read_seq === 0, 'bob 未读应为 2', bobConversation);
+  const read = await call(`/api/v1/conversations/${conversationId}/read`, {
+    method: 'POST',
+    headers: { ...jsonHeaders, ...authHeaders(bob.body.tokens.access_token) },
+    body: JSON.stringify({ seq: 2 }),
+  });
+  assert(read.status === 200, `标记已读失败（${read.status}）`, read.body);
+  const bobStateAfterRead = await call('/api/v1/sync/state', {
+    headers: authHeaders(bob.body.tokens.access_token),
+  });
+  const bobAfterRead = bobStateAfterRead.body.conversations.find(
+    (item) => item.id === conversationId,
+  );
+  assert(
+    bobAfterRead?.unread === 0 && bobAfterRead?.last_read_seq === 2,
+    '已读后 unread 应归零、last_read_seq=2',
+    bobAfterRead,
+  );
+  pass('sync/state 与已读游标对齐（M1-SYNC-4）');
+
+  // 过期游标 → full_resync_required；非法游标 → 422
+  const expiredCursor = Buffer.from(
+    JSON.stringify({ v: 1, t: Date.now() - 8 * 24 * 3600 * 1000, c: {} }),
+  ).toString('base64url');
+  const expired = await call(`/api/v1/sync/after?cursor=${expiredCursor}`, {
+    headers: authHeaders(aliceAccess),
+  });
+  assert(
+    expired.status === 200 && expired.body.full_resync_required === true,
+    '过期游标应返回 full_resync_required=true',
+    expired.body,
+  );
+  const invalid = await call('/api/v1/sync/after?cursor=bad-cursor', {
+    headers: authHeaders(aliceAccess),
+  });
+  assert(invalid.status === 422, `非法游标应返回 422，实际 ${invalid.status}`, invalid.body);
+  pass('过期游标触发全量重建、非法游标 422');
 
   const loggedOut = await call('/api/v1/auth/logout', {
     method: 'POST',

@@ -12,6 +12,7 @@ from app.api.health import router as health_router
 from app.modules.conversations.router import router as conversations_router
 from app.modules.identity.router import router as identity_router
 from app.modules.messages.router import router as messages_router
+from app.modules.sync.router import router as sync_router
 from app.modules.users.router import router as users_router
 
 root_router = APIRouter()
@@ -22,5 +23,6 @@ api_router.include_router(identity_router)
 api_router.include_router(users_router)
 api_router.include_router(conversations_router)
 api_router.include_router(messages_router)
+api_router.include_router(sync_router)
 
 __all__ = ["api_router", "root_router"]

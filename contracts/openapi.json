@@ -207,6 +207,13 @@
             ],
             "title": "Last Message At"
           },
+          "last_read_seq": {
+            "default": 0,
+            "description": "当前用户在该会话的已读游标",
+            "minimum": 0.0,
+            "title": "Last Read Seq",
+            "type": "integer"
+          },
           "last_seq": {
             "title": "Last Seq",
             "type": "integer"
@@ -776,6 +783,126 @@
           "password"
         ],
         "title": "RegisterRequest",
+        "type": "object"
+      },
+      "SyncAfterOut": {
+        "description": "`GET /sync/after`：游标之后的增量数据。\n\n- `full_resync_required=True`：游标过期/无效或数据量过大，客户端应重新调用 `/sync/state`；\n- `has_more=True`：单次上限截断，客户端用返回的 `cursor` 继续循环拉取；\n- 重复回传同一游标会返回相同内容，客户端按 `(conversation_id, seq)` 去重即可。",
+        "properties": {
+          "conversations": {
+            "description": "有变更（新会话/新消息/元数据变化）的会话摘要",
+            "items": {
+              "$ref": "#/components/schemas/ConversationOut"
+            },
+            "title": "Conversations",
+            "type": "array"
+          },
+          "cursor": {
+            "description": "下一次 /sync/after 应回传的新游标",
+            "title": "Cursor",
+            "type": "string"
+          },
+          "full_resync_required": {
+            "default": false,
+            "title": "Full Resync Required",
+            "type": "boolean"
+          },
+          "has_more": {
+            "default": false,
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "messages": {
+            "description": "按会话分组的增量消息",
+            "items": {
+              "$ref": "#/components/schemas/SyncConversationBatch"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_time",
+          "cursor"
+        ],
+        "title": "SyncAfterOut",
+        "type": "object"
+      },
+      "SyncConversationBatch": {
+        "description": "一个会话的增量消息页。",
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "has_more": {
+            "default": false,
+            "description": "该会话是否还有更早未拉取的消息",
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "按 seq 升序的新消息",
+            "items": {
+              "$ref": "#/components/schemas/MessageOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "latest_seq": {
+            "description": "会话当前最大 seq，客户端据此判断是否落后",
+            "minimum": 0.0,
+            "title": "Latest Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "latest_seq"
+        ],
+        "title": "SyncConversationBatch",
+        "type": "object"
+      },
+      "SyncStateOut": {
+        "description": "`GET /sync/state`：同步基线（会话列表 + 各会话 seq/未读 + 不透明游标）。",
+        "properties": {
+          "conversations": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationOut"
+            },
+            "title": "Conversations",
+            "type": "array"
+          },
+          "cursor": {
+            "description": "不透明同步游标，原样回传给 /sync/after",
+            "title": "Cursor",
+            "type": "string"
+          },
+          "server_time": {
+            "description": "服务端时间（用于客户端时钟校正）",
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "total": {
+            "description": "当前用户可见的会话总数",
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "server_time",
+          "cursor",
+          "conversations",
+          "total"
+        ],
+        "title": "SyncStateOut",
         "type": "object"
       },
       "TokenPair": {
@@ -1770,6 +1897,103 @@
         "summary": "撤回消息（清空密文正文，仅发送者在时限内可撤回）",
         "tags": [
           "messages"
+        ]
+      }
+    },
+    "/api/v1/sync/after": {
+      "get": {
+        "operationId": "sync_after_api_v1_sync_after_get",
+        "parameters": [
+          {
+            "description": "不透明同步游标：由 /sync/state 或上一次 /sync/after 返回",
+            "in": "query",
+            "name": "cursor",
+            "required": true,
+            "schema": {
+              "description": "不透明同步游标：由 /sync/state 或上一次 /sync/after 返回",
+              "maxLength": 65536,
+              "minLength": 1,
+              "title": "Cursor",
+              "type": "string"
+            }
+          },
+          {
+            "description": "每个会话最多补拉的消息数（默认取服务端配置）",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "每个会话最多补拉的消息数（默认取服务端配置）",
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncAfterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "增量补拉：游标之后的新消息与会话变更",
+        "tags": [
+          "sync"
+        ]
+      }
+    },
+    "/api/v1/sync/state": {
+      "get": {
+        "operationId": "sync_state_api_v1_sync_state_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "同步基线：会话列表 + 各会话 seq/未读 + 游标",
+        "tags": [
+          "sync"
         ]
       }
     },

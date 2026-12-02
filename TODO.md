@@ -85,18 +85,27 @@
   - 领域事件载荷补齐 `sender_display_name` / `sender_avatar_url` / `recipient_ids`，
     让 realtime 在事件回调里**不需要再查库**（避免在已提交事务的回调里嵌套事务）。
 
-### M1-SYNC · sync 增量同步模块（🚧，新增）
+### M1-SYNC · sync 增量同步模块（✅ 已完成）
 
 - **路径**：`apps/server/app/modules/sync/`（M1 新建）
 - **职责**：会话级/全局增量游标与离线补拉
 - **依赖**：`conversations`、`messages`
 - **任务**：
-  - [ ] M1-SYNC-1 定义同步状态：各会话 `last_seq`、未读、`server_time`
-  - [ ] M1-SYNC-2 `GET /sync/state`：返回会话列表游标（版本号/时间戳）
-  - [ ] M1-SYNC-3 `GET /sync/after?cursor=`：返回游标之后的会话变更与消息，分页上限保护
-  - [ ] M1-SYNC-4 与 `conversation_members.last_read_seq` 对齐，保证重复拉取幂等
-  - [ ] M1-SYNC-5 测试：断线后补拉不丢不重、游标过期返回全量策略
+  - [x] M1-SYNC-1 定义同步状态：各会话 `last_seq`、`last_read_seq`、未读、`server_time`
+  - [x] M1-SYNC-2 `GET /sync/state`：返回会话列表基线 + 不透明游标（内联各会话 seq，无状态）
+  - [x] M1-SYNC-3 `GET /sync/after?cursor=&limit=`：返回游标之后的会话变更与消息，分页上限保护
+  - [x] M1-SYNC-4 与 `conversation_members.last_read_seq` 对齐；重复游标返回相同内容（客户端按 seq 去重）
+  - [x] M1-SYNC-5 测试：断线后补拉不丢不重、分页收敛、游标过期返回全量重建策略
 - **验收**：断线重连补拉不丢不重；冷启动可先展示本地缓存再增量同步。
+- **实现说明**：
+  - `apps/server/app/modules/sync/`：`cursor.py`（无状态、不透明游标，内联每个会话 seq；URL-safe base64）
+    + `service.py`（state/after 编排、上限保护、过期策略）+ `router.py`；
+  - `GET /sync/state` 返回会话摘要（`last_seq` / `last_read_seq` / `unread` / `last_message`）+ `server_time` + 游标；
+  - `GET /sync/after?cursor=&limit=` 按会话 seq 增量补拉；单会话默认 50（最大 100）、全局默认 300 条上限，
+    `has_more=true` 时客户端用返回的新游标继续循环；游标仅在拉完时才推进 `issued_at`，避免漏掉期间变更；
+  - 游标过期（默认 7 天）或会话数超限（默认 200）返回 `full_resync_required=true`，客户端重新走 `state`；
+  - 测试：新增 8 个同步集成用例（基线/幂等/分页不丢不重/新会话/已读对齐/过期/非法/越权隔离）；
+    `scripts/smoke.mjs` 增加 sync E2E，CI Server job 增加 sync 测试步骤、Smoke job 覆盖增量同步。
 
 ### M1-UI · 桌面聊天界面（🚧）
 
