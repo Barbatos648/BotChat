@@ -1,4 +1,4 @@
-# BotChat
+﻿# BotChat
 
 > 模块化、可扩展的桌面聊天软件：**IM 底座 + Bot/AI 扩展**。
 > 同一套会话/消息模型承载「人 ↔ 人」与「人 ↔ Bot」对话；Bot 是会话中的一种主体（Principal），不是外挂功能。
@@ -40,7 +40,7 @@ M1 的会话/消息服务、会话内权限矩阵、E2EE 密钥分发（公钥�
 | core / identity / users | 基础设施、认证、用户资料与 Principal | ✅ 已完成 | — |
 | conversations | 会话、成员、置顶/免打扰、已读游标、列表聚合 | ✅ 已完成（M1 服务端） | M1-CONV |
 | messages | 消息写入、`seq`、幂等、历史分页、已读、撤回 | ✅ 已完成（M1 服务端） | M1-MSG |
-| realtime | WS 契约与鉴权 ✅；业务事件待开发（另有实验性网关说明） | 🚧 待开发（M1 剩余） | M1-RT |
+| realtime | WS 契约与鉴权、`message.send`/`read`、`typing` 投递与 E2EE 密文信道 | ✅ 已完成（M1-RT，RT-6 另计） | M1-RT |
 | sync | 增量同步、离线补拉 | 🚧 待开发（M1 剩余） | M1-SYNC |
 | presence | 在线状态、输入中 | ⬜ 待开发（M2） | M2-PRES |
 | bots | Bot CRUD、会话绑定、触发策略 | ⬜ 待开发（M2） | M2-BOT |
@@ -253,3 +253,4 @@ node scripts/smoke.mjs         # 服务端启动后的端到端冒烟（注册/�
 ## 许可证
 
 暂未选定开源协议。在补充 LICENSE 前，仓库内容默认为「保留所有权利」；如需引用或使用请联系维护者。
+

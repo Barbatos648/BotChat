@@ -1,4 +1,4 @@
-# 实时通信协议 v1
+﻿# 实时通信协议 v1
 
 > 状态：草案（M0 冻结 v1 核心事件，之后只做加法） · 关联：[总体架构](./architecture.md) · [数据模型](./data-model.md)
 
@@ -83,9 +83,9 @@ Authorization: Bearer <access_token>
 | `sync.request` | `{ conversation_cursors: [{conversation_id, after_seq}] }` | 可选：请求服务端通过 WS 补推（默认走 REST 补拉） |
 | `ping` | `{ nonce }` | 心跳 |
 
-> ⚠️ **E2EE 说明（M1）**：REST 消息接口已要求 `content` 使用客户端加密信封（见
-> [data-model.md](data-model.md) §8）；**WS 契约仍为 v1 明文 `TextContent`**，属于 `M1-RT-5`
-> 待同步项——在 WS 契约更新前，E2EE 只对「落库 / REST 返回」生效。
+> ✅ **E2EE 说明（M1-RT 已同步）**：REST 与 WS 两端的 `content` 都是客户端加密信封
+> （`CipherEnvelope`，见 [data-model.md](data-model.md) §8），服务端只做结构校验、**任何路径都不解密**。
+> 下文示例里的 `{"text": "..."}` 仅表示"客户端解密后的明文"，线上传输的始终是密文信封。
 
 `message.send` 的 `content` 按 `kind` 区分，v1 仅定义文本：
 
@@ -373,3 +373,4 @@ sequenceDiagram
   "data": { "run_id": "r_01...", "draft_id": "d_01...",
             "message": { "id": "9e3a...", "conversation_id": "6f1c...", "seq": 1025, "sender": { "type": "bot", "id": "b07a...", "display_name": "会议助手" }, "kind": "text", "content": { "text": "**会议纪要**\n1. ..." }, "status": "active", "created_at": "2026-01-01T12:00:09Z", "ai": { "run_id": "r_01...", "provider": "deepseek", "model": "deepseek-chat", "tokens_in": 812, "tokens_out": 340 } } } }
 ```
+
