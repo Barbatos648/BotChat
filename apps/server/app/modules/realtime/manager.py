@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -22,6 +23,8 @@ class Connection:
     websocket: WebSocket
     user_id: uuid.UUID
     connection_id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    #: 各会话最近一次 typing.start 的时间戳（monotonic），用于限流；不落库
+    typing_marks: dict[uuid.UUID, float] = field(default_factory=dict, repr=False)
     _send_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
     async def send_json(self, payload: dict[str, Any]) -> None:
@@ -57,11 +60,19 @@ class ConnectionManager:
             online_users=len(self._connections),
         )
 
-    async def send_to_user(self, user_id: uuid.UUID, payload: dict[str, Any]) -> int:
-        """给某用户的所有连接投递事件，返回成功连接数。"""
+    async def send_to_user(
+        self,
+        user_id: uuid.UUID,
+        payload: dict[str, Any],
+        *,
+        exclude: Connection | None = None,
+    ) -> int:
+        """给某用户的所有连接投递事件（可排除发起事件的连接），返回成功连接数。"""
         connections = list(self._connections.get(user_id, ()))
         delivered = 0
         for connection in connections:
+            if exclude is not None and connection is exclude:
+                continue
             try:
                 await connection.send_json(payload)
                 delivered += 1
@@ -72,6 +83,19 @@ class ConnectionManager:
                     connection_id=connection.connection_id,
                 )
                 self.unregister(connection)
+        return delivered
+
+    async def send_to_users(
+        self,
+        user_ids: Iterable[uuid.UUID],
+        payload: dict[str, Any],
+        *,
+        exclude: Connection | None = None,
+    ) -> int:
+        """广播给一组用户（按用户去重、保持入参顺序），返回成功投递的连接数。"""
+        delivered = 0
+        for user_id in dict.fromkeys(user_ids):
+            delivered += await self.send_to_user(user_id, payload, exclude=exclude)
         return delivered
 
     def is_online(self, user_id: uuid.UUID) -> bool:

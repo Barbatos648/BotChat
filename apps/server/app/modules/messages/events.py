@@ -26,9 +26,13 @@ class MessageCreatedPayload(BaseModel):
     seq: int
     sender_type: str
     sender_id: uuid.UUID
+    #: 发送者展示信息：realtime 直接用于 WS `message.created.sender`，避免再查库
+    sender_display_name: str = ""
+    sender_avatar_url: str | None = None
     kind: str
     content: dict[str, object] = Field(description="加密信封，原样透传")
     client_msg_id: str | None = None
+    reply_to_message_id: uuid.UUID | None = None
     created_at: datetime
     #: 需要投递的成员（不含发送者），由 realtime 决定在线推送 / 离线留存
     recipient_ids: list[uuid.UUID] = Field(default_factory=list)
@@ -38,6 +42,8 @@ class MessageReadPayload(BaseModel):
     conversation_id: uuid.UUID
     user_id: uuid.UUID
     last_read_seq: int
+    #: 需要接收已读回执的成员（不含读者本人）
+    recipient_ids: list[uuid.UUID] = Field(default_factory=list)
 
 
 class MessageRecalledPayload(BaseModel):

@@ -1,4 +1,4 @@
-# BotChat 开发任务清单（TODO）
+﻿# BotChat 开发任务清单（TODO）
 
 > 面向所有贡献者的公开任务板：按 **里程碑 → 模块** 组织，每一项都可直接拆成 Issue / PR。
 > 完成一项就把 `- [ ]` 改成 `- [x]`；提交信息与 PR 描述请引用任务编号（如 `M1-MSG-2`）。
@@ -60,20 +60,30 @@
   - [x] M1-MSG-6 测试：seq 连续无空洞、幂等、分页边界、未成员 403
 - **验收**：重复 `client_msg_id` 只入库一次；同一会话 `seq` 连续唯一；分页不重不漏。
 
-### M1-RT · realtime 业务事件（🚧）
+### M1-RT · realtime 业务事件（✅ 已完成）
 
 - **路径**：`apps/server/app/modules/realtime/`（M0 已完成契约 + 鉴权/心跳）
 - **职责**：`message.send` / `message.read` / `typing.*` 的业务分支与投递
 - **依赖**：`messages`、`conversations`
 - **任务**：
-  - [ ] M1-RT-1 `message.send` 分支：鉴权 → 校验成员 → 调 `messages.service.send` → 回执 `message.ack` → 投递 `message.created`
-  - [ ] M1-RT-2 `message.read` 分支：更新已读游标并广播 `message.read`
-  - [ ] M1-RT-3 `typing.start/stop` 分支：限流、仅投递给会话其他成员、不落库
-  - [ ] M1-RT-4 统一错误事件与错误码（非成员、会话不存在、频率限制、`NOT_IMPLEMENTED` 清理）
-  - [ ] M1-RT-5 更新 `contracts/ws-events.v1.json` 与生成类型；补 WS 集成测试
+  - [x] M1-RT-1 `message.send` 分支：鉴权 → 校验成员 → 调 `messages.service.send` → 回执 `message.ack` → 投递 `message.created`
+  - [x] M1-RT-2 `message.read` 分支：更新已读游标并广播 `receipt.read`
+  - [x] M1-RT-3 `typing.start/stop` 分支：限流（默认 ≥1s）、仅投递给会话其他成员、不落库
+  - [x] M1-RT-4 统一错误事件与错误码（非成员 `FORBIDDEN`、会话不存在 `NOT_FOUND`、频率限制 `RATE_LIMITED`；`ai.cancel` 仍返回 `NOT_IMPLEMENTED`，属 M2）
+  - [x] M1-RT-5 更新 `contracts/ws-events.v1.json` 与生成类型；补 WS 集成测试
   - [ ] M1-RT-6 收敛 WS 入口：明确 `apps/gateway`（实验性 Rust 网关）与 `apps/server/realtime` 的关系，避免同时对外暴露两套 `/ws`
 - **验收**：在线成员实时收到消息；非成员被拒绝；未知事件返回明确错误码。
-
+- **实现说明**：
+  - 广播走**领域事件**：messages 入库后发布 `message.created` / `message.read`，
+    `realtime/dispatcher.py` 订阅后下发——REST 与 WS 两条链路的在线推送行为一致，
+    realtime 只依赖 messages 的公开事件契约，不碰其内部实现；
+  - **WS 契约同步到 E2EE**：`message.send` 与 `message.created` 的 `content`
+    由明文 `TextContent` 改为 `CipherEnvelope`（即 docs/protocol.md 记的「M1-RT-5 待同步项」），
+    服务端只做结构校验、原样透传；
+  - 幂等回执：`MessageService.send` 返回 `SendOutcome(message, duplicate)`，
+    重复 `client_msg_id` 时回执 `duplicate=true`，且不重复广播；
+  - 领域事件载荷补齐 `sender_display_name` / `sender_avatar_url` / `recipient_ids`，
+    让 realtime 在事件回调里**不需要再查库**（避免在已提交事务的回调里嵌套事务）。
 ### M1-SYNC · sync 增量同步模块（🚧，新增）
 
 - **路径**：`apps/server/app/modules/sync/`（M1 新建）

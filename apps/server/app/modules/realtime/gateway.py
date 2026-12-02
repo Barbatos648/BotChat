@@ -1,25 +1,41 @@
 """WS 网关：握手鉴权 → 注册连接 → 事件循环。
 
-M0 已实现：首帧 auth、auth.ok、心跳 ping/pong、错误事件、连接注册/注销。
-M1 实现：message.send / message.read / typing.* 的业务分支与投递。
+M0：首帧 auth、auth.ok、心跳 ping/pong、错误事件、连接注册/注销。
+M1-RT：`message.send` / `message.read` / `typing.start` / `typing.stop` 业务分支。
 
-TODO(M1-RT): 按仓库根目录 TODO.md 的「M1-RT · realtime 业务事件」实现业务分支、
-投递与错误码，并同步更新 WS 契约。
+职责边界：
+- 网关只做「协议 → 用例」的翻译与同连接回执；
+- 消息落库、幂等、seq、权限全部委托给 messages / conversations 服务；
+- 广播不在这里做，而是由 `dispatcher` 订阅领域事件统一下发（REST 与 WS 一致）。
+
+错误语义：协议错误、业务错误（非成员 / 会话不存在 / 限流 / 未实现）都只回 `error`
+事件并**保持连接**，只有鉴权失败与握手超时才关闭连接。
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
+import uuid
+from typing import Literal
 
 import structlog
 from fastapi import WebSocket, WebSocketDisconnect
 
 from app.core.config import Settings
-from app.core.db import session_scope
-from app.core.errors import AppError, ErrorCode
+from app.core.db import get_sessionmaker
+from app.core.errors import (
+    AppError,
+    ErrorCode,
+    NotImplementedError_,
+    RateLimitedError,
+    ValidationError,
+)
 from app.core.security import TokenError, decode_access_token
+from app.modules.conversations import ConversationService
 from app.modules.identity import IdentityService
+from app.modules.messages import MessageSendRequest, MessageService
 from app.modules.realtime.manager import Connection, get_connection_manager
 from app.modules.realtime.protocol import (
     WS_CLOSE_AUTH_FAILED,
@@ -29,10 +45,21 @@ from app.modules.realtime.protocol import (
     auth_ok_event,
     dump,
     error_event,
+    message_ack_event,
     parse_client_event,
     pong_event,
+    typing_event,
 )
-from app.modules.realtime.schemas import AuthClientEvent, PingClientEvent
+from app.modules.realtime.schemas import (
+    AICancelClientEvent,
+    AuthClientEvent,
+    ClientEventV1,
+    MessageReadClientEvent,
+    MessageSendClientEvent,
+    PingClientEvent,
+    TypingStartClientEvent,
+    TypingStopClientEvent,
+)
 from app.modules.users import UserOut, UserService
 
 logger = structlog.get_logger(__name__)
@@ -46,10 +73,10 @@ async def _close(websocket: WebSocket, code: int, reason: str) -> None:
 async def _load_authenticated_user(settings: Settings, token: str) -> UserOut:
     """校验 token 与登录会话，并加载用户资料（跨模块只走 service）。"""
     claims = decode_access_token(settings, token)
-    async with session_scope() as session:
+    async with get_sessionmaker()() as session:
         await IdentityService(session, settings).ensure_active_session(claims.session_id)
-        user = await UserService(session).find_by_id(claims.user_id)
-        if user is None or user.status != "active":
+        user = await UserService(session).get_by_id(claims.user_id)
+        if user.status != "active":
             msg = "用户不存在或已被禁用"
             raise AppError(ErrorCode.UNAUTHORIZED, msg, status_code=401)
         return UserOut.model_validate(user)
@@ -148,27 +175,175 @@ async def _safe_send(websocket: WebSocket, payload: dict[str, object]) -> None:
 
 
 async def _dispatch(connection: Connection, raw: object, settings: Settings) -> None:
-    """单帧分发：M0 仅处理心跳；业务事件返回明确的 NOT_IMPLEMENTED。"""
+    """单帧分发：解析 → 路由 → 统一错误事件（业务错误不断连）。"""
     try:
         event = parse_client_event(raw)
     except WSProtocolError as exc:
         await connection.send_json(dump(error_event(exc.code, exc.message)))
         return
 
+    try:
+        await _route(connection, event, settings)
+    except AppError as exc:
+        logger.info(
+            "ws_event_rejected",
+            user_id=str(connection.user_id),
+            event_type=event.type,
+            code=exc.code,
+        )
+        await connection.send_json(
+            dump(
+                error_event(
+                    exc.code,
+                    exc.message,
+                    retryable=exc.retryable,
+                    retry_after_ms=exc.retry_after_ms,
+                    detail=exc.detail,
+                    reply_to=event.id,
+                )
+            )
+        )
+    except Exception:
+        logger.exception(
+            "ws_dispatch_error",
+            user_id=str(connection.user_id),
+            event_type=event.type,
+        )
+        await connection.send_json(
+            dump(
+                error_event(
+                    ErrorCode.INTERNAL_ERROR,
+                    "服务内部错误",
+                    retryable=True,
+                    reply_to=event.id,
+                )
+            )
+        )
+
+
+async def _route(connection: Connection, event: ClientEventV1, settings: Settings) -> None:
     if isinstance(event, PingClientEvent):
         await connection.send_json(dump(pong_event(event)))
         return
+    if isinstance(event, MessageSendClientEvent):
+        await _handle_message_send(connection, event, settings)
+        return
+    if isinstance(event, MessageReadClientEvent):
+        await _handle_message_read(connection, event, settings)
+        return
+    if isinstance(event, TypingStartClientEvent):
+        await _handle_typing(connection, event.data.conversation_id, "start", settings)
+        return
+    if isinstance(event, TypingStopClientEvent):
+        await _handle_typing(connection, event.data.conversation_id, "stop", settings)
+        return
+    if isinstance(event, AICancelClientEvent):
+        # M2-AI：取消正在流式生成的 run（需要 ai_runs 才能定位运行记录）
+        raise NotImplementedError_("ai.cancel 将在 M2 随 AI 运行记录实现")
+    if isinstance(event, AuthClientEvent):
+        raise ValidationError("连接已完成鉴权，不能重复发送 auth 事件")
+    raise ValidationError(f"不支持的事件类型：{event.type}")
 
-    # 其他业务事件在 M1/M2 实现；先返回明确错误，避免客户端静默等待
+
+async def _handle_message_send(
+    connection: Connection, event: MessageSendClientEvent, settings: Settings
+) -> None:
+    """发送消息：委托 messages 服务（权限 / seq / 幂等）→ 回执；广播由 dispatcher 完成。"""
+    data = event.data
+
+    async with get_sessionmaker()() as session:
+        user = await UserService(session).get_by_id(connection.user_id)
+        outcome = await MessageService(session, settings).send(
+            user=user,
+            conversation_id=data.conversation_id,
+            payload=MessageSendRequest(
+                client_msg_id=data.client_msg_id,
+                kind=data.kind,
+                content=data.content,
+                reply_to_message_id=data.reply_to_message_id,
+            ),
+        )
+
+    message = outcome.message
+    # 幂等命中时服务端返回已有消息（服务层已跳过广播），回执带 duplicate 标记
     await connection.send_json(
         dump(
-            error_event(
-                ErrorCode.NOT_IMPLEMENTED,
-                f"事件 {event.type} 将在后续里程碑实现",
+            message_ack_event(
+                client_msg_id=message.client_msg_id or data.client_msg_id,
+                message_id=message.id,
+                seq=message.seq,
+                created_at=message.created_at,
+                duplicate=outcome.duplicate,
                 reply_to=event.id,
             )
         )
     )
+
+
+async def _handle_message_read(
+    connection: Connection, event: MessageReadClientEvent, settings: Settings
+) -> None:
+    """已读：委托 messages 服务推进游标；`receipt.read` 由 dispatcher 广播。"""
+    data = event.data
+    async with get_sessionmaker()() as session:
+        user = await UserService(session).get_by_id(connection.user_id)
+        await MessageService(session, settings).mark_read(
+            user=user,
+            conversation_id=data.conversation_id,
+            seq=data.last_read_seq,
+        )
+
+
+async def _handle_typing(
+    connection: Connection,
+    conversation_id: uuid.UUID,
+    state: Literal["start", "stop"],
+    settings: Settings,
+) -> None:
+    """输入中状态：成员校验 → start 限流 → 仅投递给会话其他成员（不落库）。"""
+    if state == "start":
+        _enforce_typing_rate(connection, conversation_id, settings)
+
+    async with get_sessionmaker()() as session:
+        user = await UserService(session).get_by_id(connection.user_id)
+        service = ConversationService(session)
+        await service.require_member(
+            user=user, conversation_id=conversation_id, action="conversation.read"
+        )
+        member_ids = await service.get_member_ids(conversation_id)
+
+    targets = [member_id for member_id in member_ids if member_id != connection.user_id]
+    if not targets:
+        return
+    await get_connection_manager().send_to_users(
+        targets,
+        dump(
+            typing_event(
+                conversation_id=conversation_id,
+                user_id=connection.user_id,
+                state=state,
+            )
+        ),
+    )
+
+
+def _enforce_typing_rate(
+    connection: Connection, conversation_id: uuid.UUID, settings: Settings
+) -> None:
+    """每连接每会话的 typing.start 最小间隔（进程内计数，单实例足够）。"""
+    interval_ms = settings.ws_typing_min_interval_ms
+    if interval_ms <= 0:
+        return
+    now = time.monotonic()
+    last = connection.typing_marks.get(conversation_id)
+    if last is not None:
+        elapsed_ms = (now - last) * 1000
+        if elapsed_ms < interval_ms:
+            raise RateLimitedError(
+                "输入状态更新过于频繁",
+                retry_after_ms=max(1, int(interval_ms - elapsed_ms)),
+            )
+    connection.typing_marks[conversation_id] = now
 
 
 __all__ = ["handle_connection"]

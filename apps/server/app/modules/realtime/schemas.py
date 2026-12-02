@@ -15,6 +15,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 
+from app.modules.messages import CipherEnvelope
 from app.modules.users import UserOut
 
 # ---------------------------------------------------------------------------
@@ -54,12 +55,6 @@ class WSLimits(BaseModel):
     ws_outbox: int
 
 
-class TextContent(BaseModel):
-    """v1 唯一的消息内容类型；后续 image/file 等按 kind 扩展。"""
-
-    text: str = Field(min_length=1, max_length=16384)
-
-
 class Mention(BaseModel):
     principal_type: Literal["user", "bot"]
     principal_id: uuid.UUID
@@ -81,14 +76,18 @@ class AIMeta(BaseModel):
 
 
 class MessageObject(BaseModel):
-    """正式消息（已持久化、有会话内 seq）。"""
+    """正式消息（已持久化、有会话内 seq）。
+
+    `content` 是客户端加密信封（E2EE），服务端只做结构校验、原样透传，
+    与 REST `MessageOut.content` 保持同一语义（见 docs/data-model.md §8）。
+    """
 
     id: uuid.UUID
     conversation_id: uuid.UUID
     seq: int = Field(ge=1)
     sender: SenderBrief
     kind: Literal["text"] = "text"
-    content: TextContent
+    content: CipherEnvelope
     status: Literal["active", "edited", "recalled", "interrupted", "deleted"] = "active"
     client_msg_id: str | None = None
     reply_to_message_id: uuid.UUID | None = None
@@ -114,7 +113,7 @@ class MessageSendData(BaseModel):
     client_msg_id: str = Field(min_length=8, max_length=64)
     conversation_id: uuid.UUID
     kind: Literal["text"] = "text"
-    content: TextContent
+    content: CipherEnvelope = Field(description="端到端加密信封：WS 与 REST 使用同一结构")
     reply_to_message_id: uuid.UUID | None = None
     mentions: list[Mention] = Field(default_factory=list)
 
@@ -451,7 +450,6 @@ __all__ = [
     "ServerEventV1",
     "SyncRequiredData",
     "SyncRequiredServerEvent",
-    "TextContent",
     "TypingServerData",
     "TypingServerEvent",
     "TypingStartClientEvent",

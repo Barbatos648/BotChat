@@ -72,6 +72,8 @@ class Settings(BaseSettings):
     # --- 实时通信 ---
     ws_handshake_timeout_seconds: float = 5.0
     ws_max_message_bytes: int = 16 * 1024
+    #: typing.start 的最小间隔（毫秒）：与 docs/protocol.md「节流 ≥1s」一致
+    ws_typing_min_interval_ms: int = 1000
 
     # --- 日志 ---
     log_level: str = "INFO"

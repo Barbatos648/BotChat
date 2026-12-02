@@ -68,7 +68,14 @@ export type Type1 = 'ping';
  */
 export type V1 = number;
 export type ClientMsgId = string;
-export type Text = string;
+/**
+ * 加密算法标识
+ */
+export type Alg = string;
+/**
+ * 信封版本
+ */
+export type V2 = 1;
 export type ConversationId = string;
 export type Kind = 'text';
 export type PrincipalId = string;
@@ -91,7 +98,7 @@ export type Type2 = 'message.send';
 /**
  * 协议版本（当前 1）
  */
-export type V2 = number;
+export type V3 = number;
 export type ConversationId1 = string;
 export type LastReadSeq = number;
 /**
@@ -110,7 +117,7 @@ export type Type3 = 'message.read';
 /**
  * 协议版本（当前 1）
  */
-export type V3 = number;
+export type V4 = number;
 export type ConversationId2 = string;
 /**
  * 事件 ID（ULID/UUID）
@@ -128,7 +135,7 @@ export type Type4 = 'typing.start';
 /**
  * 协议版本（当前 1）
  */
-export type V4 = number;
+export type V5 = number;
 export type ConversationId3 = string;
 /**
  * 事件 ID（ULID/UUID）
@@ -146,7 +153,7 @@ export type Type5 = 'typing.stop';
 /**
  * 协议版本（当前 1）
  */
-export type V5 = number;
+export type V6 = number;
 export type RunId = string;
 /**
  * 事件 ID（ULID/UUID）
@@ -164,7 +171,7 @@ export type Type6 = 'ai.cancel';
 /**
  * 协议版本（当前 1）
  */
-export type V6 = number;
+export type V7 = number;
 export type MaxMessageBytes = number;
 export type WsOutbox = number;
 export type ServerTime = string;
@@ -191,7 +198,7 @@ export type Type7 = 'auth.ok';
 /**
  * 协议版本（当前 1）
  */
-export type V7 = number;
+export type V8 = number;
 export type Nonce1 = string | null;
 /**
  * 事件 ID（ULID/UUID）
@@ -209,7 +216,7 @@ export type Type8 = 'pong';
 /**
  * 协议版本（当前 1）
  */
-export type V8 = number;
+export type V9 = number;
 export type ClientMsgId1 = string;
 export type CreatedAt1 = string;
 export type Duplicate = boolean;
@@ -231,7 +238,7 @@ export type Type9 = 'message.ack';
 /**
  * 协议版本（当前 1）
  */
-export type V9 = number;
+export type V10 = number;
 export type Model = string | null;
 export type Provider = string | null;
 export type RunId1 = string | null;
@@ -266,7 +273,7 @@ export type Type11 = 'message.created';
 /**
  * 协议版本（当前 1）
  */
-export type V10 = number;
+export type V11 = number;
 /**
  * 事件 ID（ULID/UUID）
  */
@@ -283,7 +290,7 @@ export type Type12 = 'message.updated';
 /**
  * 协议版本（当前 1）
  */
-export type V11 = number;
+export type V12 = number;
 export type BotId = string;
 export type Chunk = string;
 export type ConversationId5 = string;
@@ -306,7 +313,7 @@ export type Type13 = 'message.delta';
 /**
  * 协议版本（当前 1）
  */
-export type V12 = number;
+export type V13 = number;
 export type DraftId1 = string;
 export type RunId3 = string;
 /**
@@ -325,7 +332,7 @@ export type Type14 = 'message.completed';
 /**
  * 协议版本（当前 1）
  */
-export type V13 = number;
+export type V14 = number;
 export type ConversationId6 = string;
 export type DraftId2 = string | null;
 export type Code = string;
@@ -352,7 +359,7 @@ export type Type15 = 'message.failed';
 /**
  * 协议版本（当前 1）
  */
-export type V14 = number;
+export type V15 = number;
 export type ConversationId7 = string;
 export type LastReadSeq1 = number;
 export type UserId = string;
@@ -372,7 +379,7 @@ export type Type16 = 'receipt.read';
 /**
  * 协议版本（当前 1）
  */
-export type V15 = number;
+export type V16 = number;
 export type ConversationId8 = string;
 export type State = 'start' | 'stop';
 export type UserId1 = string;
@@ -392,7 +399,7 @@ export type Type17 = 'typing';
 /**
  * 协议版本（当前 1）
  */
-export type V16 = number;
+export type V17 = number;
 export type LastSeenAt = string | null;
 export type Online = boolean;
 export type UserId2 = string;
@@ -412,7 +419,7 @@ export type Type18 = 'presence.update';
 /**
  * 协议版本（当前 1）
  */
-export type V17 = number;
+export type V18 = number;
 export type Reason = 'reconnect' | 'gap' | 'server_restart';
 /**
  * 事件 ID（ULID/UUID）
@@ -430,7 +437,7 @@ export type Type19 = 'sync.required';
 /**
  * 协议版本（当前 1）
  */
-export type V18 = number;
+export type V19 = number;
 /**
  * 事件 ID（ULID/UUID）
  */
@@ -447,7 +454,7 @@ export type Type20 = 'error';
 /**
  * 协议版本（当前 1）
  */
-export type V19 = number;
+export type V20 = number;
 
 export interface AuthClientEvent {
   data: AuthData;
@@ -477,21 +484,38 @@ export interface MessageSendClientEvent {
   reply_to?: ReplyTo2;
   ts: Ts2;
   type?: Type2;
-  v?: V2;
+  v?: V3;
 }
 export interface MessageSendData {
   client_msg_id: ClientMsgId;
-  content: TextContent;
+  content: CipherEnvelope;
   conversation_id: ConversationId;
   kind?: Kind;
   mentions?: Mentions;
   reply_to_message_id?: ReplyToMessageId;
 }
 /**
- * v1 唯一的消息内容类型；后续 image/file 等按 kind 扩展。
+ * 客户端加密信封：服务端只校验结构，不具备解密能力。
  */
-export interface TextContent {
-  text: Text;
+export interface CipherEnvelope {
+  alg: Alg;
+  body: Body;
+  keys: Keys;
+  v?: V2;
+}
+/**
+ * 密文正文 {iv, ct}（base64）
+ */
+export interface Body {
+  [k: string]: string;
+}
+/**
+ * 按接收者分发的被包装会话密钥 {<用户ID>: {epk, iv, ct}}
+ */
+export interface Keys {
+  [k: string]: {
+    [k: string]: string;
+  };
 }
 export interface Mention {
   principal_id: PrincipalId;
@@ -503,7 +527,7 @@ export interface MessageReadClientEvent {
   reply_to?: ReplyTo3;
   ts: Ts3;
   type?: Type3;
-  v?: V3;
+  v?: V4;
 }
 export interface MessageReadData {
   conversation_id: ConversationId1;
@@ -515,7 +539,7 @@ export interface TypingStartClientEvent {
   reply_to?: ReplyTo4;
   ts: Ts4;
   type?: Type4;
-  v?: V4;
+  v?: V5;
 }
 export interface TypingStartData {
   conversation_id: ConversationId2;
@@ -526,7 +550,7 @@ export interface TypingStopClientEvent {
   reply_to?: ReplyTo5;
   ts: Ts5;
   type?: Type5;
-  v?: V5;
+  v?: V6;
 }
 export interface TypingStopData {
   conversation_id: ConversationId3;
@@ -537,7 +561,7 @@ export interface AICancelClientEvent {
   reply_to?: ReplyTo6;
   ts: Ts6;
   type?: Type6;
-  v?: V6;
+  v?: V7;
 }
 export interface AICancelData {
   run_id: RunId;
@@ -548,7 +572,7 @@ export interface AuthOkServerEvent {
   reply_to?: ReplyTo7;
   ts: Ts7;
   type?: Type7;
-  v?: V7;
+  v?: V8;
 }
 export interface AuthOkData {
   limits: WSLimits;
@@ -577,7 +601,7 @@ export interface PongServerEvent {
   reply_to?: ReplyTo8;
   ts: Ts8;
   type?: Type8;
-  v?: V8;
+  v?: V9;
 }
 export interface PongData {
   nonce?: Nonce1;
@@ -588,7 +612,7 @@ export interface MessageAckServerEvent {
   reply_to?: ReplyTo9;
   ts: Ts9;
   type?: Type9;
-  v?: V9;
+  v?: V10;
 }
 export interface MessageAckData {
   client_msg_id: ClientMsgId1;
@@ -603,18 +627,21 @@ export interface MessageCreatedServerEvent {
   reply_to?: ReplyTo10;
   ts: Ts10;
   type?: Type11;
-  v?: V10;
+  v?: V11;
 }
 export interface MessageCreatedData {
   message: MessageObject;
 }
 /**
  * 正式消息（已持久化、有会话内 seq）。
+ *
+ * `content` 是客户端加密信封（E2EE），服务端只做结构校验、原样透传，
+ * 与 REST `MessageOut.content` 保持同一语义（见 docs/data-model.md §8）。
  */
 export interface MessageObject {
   ai?: AIMeta | null;
   client_msg_id?: ClientMsgId2;
-  content: TextContent;
+  content: CipherEnvelope1;
   conversation_id: ConversationId4;
   created_at: CreatedAt2;
   edited_at?: EditedAt;
@@ -632,6 +659,15 @@ export interface AIMeta {
   tokens_in?: TokensIn;
   tokens_out?: TokensOut;
 }
+/**
+ * 客户端加密信封：服务端只校验结构，不具备解密能力。
+ */
+export interface CipherEnvelope1 {
+  alg: Alg;
+  body: Body;
+  keys: Keys;
+  v?: V2;
+}
 export interface SenderBrief {
   avatar_url?: AvatarUrl1;
   display_name: DisplayName1;
@@ -644,7 +680,7 @@ export interface MessageUpdatedServerEvent {
   reply_to?: ReplyTo11;
   ts: Ts11;
   type?: Type12;
-  v?: V11;
+  v?: V12;
 }
 export interface MessageUpdatedData {
   message: MessageObject;
@@ -655,7 +691,7 @@ export interface MessageDeltaServerEvent {
   reply_to?: ReplyTo12;
   ts: Ts12;
   type?: Type13;
-  v?: V12;
+  v?: V13;
 }
 export interface MessageDeltaData {
   bot_id: BotId;
@@ -671,7 +707,7 @@ export interface MessageCompletedServerEvent {
   reply_to?: ReplyTo13;
   ts: Ts13;
   type?: Type14;
-  v?: V13;
+  v?: V14;
 }
 export interface MessageCompletedData {
   draft_id: DraftId1;
@@ -684,7 +720,7 @@ export interface MessageFailedServerEvent {
   reply_to?: ReplyTo14;
   ts: Ts14;
   type?: Type15;
-  v?: V14;
+  v?: V15;
 }
 export interface MessageFailedData {
   conversation_id: ConversationId6;
@@ -708,7 +744,7 @@ export interface ReceiptReadServerEvent {
   reply_to?: ReplyTo15;
   ts: Ts15;
   type?: Type16;
-  v?: V15;
+  v?: V16;
 }
 export interface ReceiptReadData {
   conversation_id: ConversationId7;
@@ -721,7 +757,7 @@ export interface TypingServerEvent {
   reply_to?: ReplyTo16;
   ts: Ts16;
   type?: Type17;
-  v?: V16;
+  v?: V17;
 }
 export interface TypingServerData {
   conversation_id: ConversationId8;
@@ -734,7 +770,7 @@ export interface PresenceUpdateServerEvent {
   reply_to?: ReplyTo17;
   ts: Ts17;
   type?: Type18;
-  v?: V17;
+  v?: V18;
 }
 export interface PresenceUpdateData {
   last_seen_at?: LastSeenAt;
@@ -747,7 +783,7 @@ export interface SyncRequiredServerEvent {
   reply_to?: ReplyTo18;
   ts: Ts18;
   type?: Type19;
-  v?: V18;
+  v?: V19;
 }
 export interface SyncRequiredData {
   reason: Reason;
@@ -758,5 +794,5 @@ export interface ErrorServerEvent {
   reply_to?: ReplyTo19;
   ts: Ts19;
   type?: Type20;
-  v?: V19;
+  v?: V20;
 }

@@ -7,22 +7,30 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from app.core.config import Settings
 from app.core.errors import ErrorCode, error_payload
+from app.modules.messages import CipherEnvelope
 from app.modules.realtime.schemas import (
     AuthOkData,
     AuthOkServerEvent,
     ClientEventV1,
     ErrorServerEvent,
+    MessageAckData,
+    MessageAckServerEvent,
+    MessageCreatedData,
+    MessageCreatedServerEvent,
     MessageObject,
     PingClientEvent,
     PongData,
     PongServerEvent,
-    TextContent,
+    ReceiptReadData,
+    ReceiptReadServerEvent,
+    TypingServerData,
+    TypingServerEvent,
     WSErrorData,
     WSLimits,
 )
@@ -122,12 +130,64 @@ def pong_event(event: PingClientEvent) -> PongServerEvent:
     return make_event(PongServerEvent, PongData(nonce=event.data.nonce), reply_to=event.id)
 
 
+def message_ack_event(
+    *,
+    client_msg_id: str,
+    message_id: uuid.UUID,
+    seq: int,
+    created_at: datetime,
+    duplicate: bool = False,
+    reply_to: str | None = None,
+) -> MessageAckServerEvent:
+    """发送回执：客户端据此把「发送中」气泡转正，或识别重复发送。"""
+    return make_event(
+        MessageAckServerEvent,
+        MessageAckData(
+            client_msg_id=client_msg_id,
+            message_id=message_id,
+            seq=seq,
+            created_at=created_at,
+            duplicate=duplicate,
+        ),
+        reply_to=reply_to,
+    )
+
+
+def message_created_event(message: MessageObject) -> MessageCreatedServerEvent:
+    """新消息广播（投递给会话成员的其他连接）。"""
+    return make_event(MessageCreatedServerEvent, MessageCreatedData(message=message))
+
+
+def receipt_read_event(
+    *, conversation_id: uuid.UUID, user_id: uuid.UUID, last_read_seq: int
+) -> ReceiptReadServerEvent:
+    """已读回执广播。"""
+    return make_event(
+        ReceiptReadServerEvent,
+        ReceiptReadData(
+            conversation_id=conversation_id,
+            user_id=user_id,
+            last_read_seq=last_read_seq,
+        ),
+    )
+
+
+def typing_event(
+    *, conversation_id: uuid.UUID, user_id: uuid.UUID, state: Literal["start", "stop"]
+) -> TypingServerEvent:
+    """输入中状态（不落库，仅在线转发）。"""
+    return make_event(
+        TypingServerEvent,
+        TypingServerData(conversation_id=conversation_id, user_id=user_id, state=state),
+    )
+
+
 def dump(event: BaseModel) -> dict[str, Any]:
     """序列化为可直接 send_json 的 dict。"""
     return event.model_dump(mode="json")
 
 
-def build_message_object_text(
+def build_message_object(
     *,
     message_id: uuid.UUID,
     conversation_id: uuid.UUID,
@@ -137,10 +197,11 @@ def build_message_object_text(
     sender_id: uuid.UUID,
     display_name: str,
     avatar_url: str | None,
-    text: str,
+    content: dict[str, Any],
     client_msg_id: str | None = None,
+    reply_to_message_id: uuid.UUID | None = None,
 ) -> MessageObject:
-    """供 M1 消息服务复用：把持久化消息转成 WS 事件对象。"""
+    """把持久化的消息（密文信封）转成 WS 事件对象；服务端不解密。"""
     return MessageObject(
         id=message_id,
         conversation_id=conversation_id,
@@ -152,8 +213,9 @@ def build_message_object_text(
             "avatar_url": avatar_url,
         },
         kind="text",
-        content=TextContent(text=text),
+        content=CipherEnvelope.model_validate(content),
         client_msg_id=client_msg_id,
+        reply_to_message_id=reply_to_message_id,
         created_at=created_at,
     )
 
@@ -165,12 +227,16 @@ __all__ = [
     "WS_CLOSE_SLOW_CONSUMER",
     "WSProtocolError",
     "auth_ok_event",
-    "build_message_object_text",
+    "build_message_object",
     "dump",
     "error_event",
     "error_payload",
     "make_event",
+    "message_ack_event",
+    "message_created_event",
     "now_ms",
     "parse_client_event",
     "pong_event",
+    "receipt_read_event",
+    "typing_event",
 ]
