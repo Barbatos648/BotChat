@@ -83,6 +83,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = app_settings
+    # 让依赖注入的 `get_settings()` 与 `app.state.settings` 指向同一份配置。
+    # 否则 `create_app(自定义 Settings)` 时会出现两套配置源：REST 走 Depends(get_settings)
+    # （进程级单例），WS 走 app.state.settings —— JWT 密钥不一致会让签发的令牌互相不认。
+    app.dependency_overrides[get_settings] = lambda: app_settings
 
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
