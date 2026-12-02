@@ -15,6 +15,9 @@
 
 原则：**WS 只做「实时推送 + 低延迟上行」**；需要可靠重放的数据一律走 REST 按游标补拉（可缓存、可测试、可复用）。
 
+> **唯一正式实现**：`apps/server/app/modules/realtime` 提供的 `/ws`。`apps/gateway`（Rust）仅为实验性原型，
+> 必须显式 opt-in 且不参与发布/默认部署，**不得**与正式入口同时对外暴露（[ADR-0005](./adr/0005-ws-entrypoint.md)）。
+
 ---
 
 ## 2. 鉴权

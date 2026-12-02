@@ -1,4 +1,12 @@
-//! BotChat 通信网关（Rust，实验性）
+//! BotChat 通信网关（Rust，**实验性原型**）
+//!
+//! ## 入口收敛（M1-RT-6 / ADR-0005）
+//!
+//! **正式唯一的 WebSocket 入口是 `apps/server` 的 `/ws`**（FastAPI realtime 模块）。
+//! 本服务只是验证「独立通信层」可行性的实验性原型：
+//! - 必须显式设置 `BOTCHAT_GATEWAY_EXPERIMENTAL=1` 才能启动；
+//! - 默认只监听 `127.0.0.1`（`GATEWAY_BIND` 可改，但不建议对外）；
+//! - 不参与 Docker/Release/默认部署，**禁止在生产环境与 server `/ws` 同时对外暴露**。
 //!
 //! 分层边界（与 `docs/architecture.md` 的约定一致）：
 //! - **本服务只负责通信层**：WebSocket 长连接、鉴权、心跳、在线表、按会话广播；
@@ -7,11 +15,13 @@
 //!
 //! 协议：与 `apps/server/app/modules/realtime/schemas.py` 的 v1 信封保持一致
 //! `{v,id,ts,type,reply_to?,data}`。
-//! 已实现客户端事件：`auth` / `ping` / `message.send` / `message.read`
+//! 已实现客户端事件：`auth` / `ping` / `message.send` / `message.read` / `typing.*`
 //! 已实现服务端事件：`auth.ok` / `pong` / `message.ack` / `message.created` /
-//! `receipt.read` / `error`
+//! `receipt.read` / `typing` / `error`
 //!
 //! 环境变量：
+//! - `BOTCHAT_GATEWAY_EXPERIMENTAL=1`（**必填**；未设置时进程直接退出）
+//! - `GATEWAY_BIND`（默认 `127.0.0.1`，实验模块不建议对外暴露）
 //! - `GATEWAY_PORT`（默认 8001）
 //! - `BOTCHAT_API_BASE`（默认 http://127.0.0.1:8000）
 //!
@@ -31,7 +41,7 @@ use axum::{Json, Router};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use tokio::sync::{mpsc, Mutex};
-use tracing::info;
+use tracing::{info, warn};
 
 /// 一个在线连接：连接序号 + 下行发送端
 type Connection = (u64, mpsc::UnboundedSender<String>);
@@ -54,6 +64,19 @@ async fn main() -> anyhow::Result<()> {
         )
         .init();
 
+    // M1-RT-6 / ADR-0005：实验性原型必须显式 opt-in，避免与 server 的 /ws 同时对外暴露。
+    let experimental = std::env::var("BOTCHAT_GATEWAY_EXPERIMENTAL")
+        .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    if !experimental {
+        eprintln!(
+            "botchat-gateway 是实验性原型（M1-RT-6）：正式唯一的 WS 入口是 apps/server 的 /ws。\n\
+             如确需运行本模块，请显式设置环境变量 BOTCHAT_GATEWAY_EXPERIMENTAL=1。"
+        );
+        std::process::exit(2);
+    }
+
+    let bind = std::env::var("GATEWAY_BIND").unwrap_or_else(|_| "127.0.0.1".to_string());
     let port: u16 = std::env::var("GATEWAY_PORT")
         .ok()
         .and_then(|value| value.parse().ok())
@@ -75,8 +98,13 @@ async fn main() -> anyhow::Result<()> {
         .route("/ws", get(ws_handler))
         .with_state(state);
 
-    let addr = format!("127.0.0.1:{port}");
+    let addr = format!("{bind}:{port}");
     let listener = tokio::net::TcpListener::bind(&addr).await?;
+    warn!(
+        %addr,
+        api_base = %api_base,
+        "experimental gateway listening; production WS endpoint is apps/server /ws"
+    );
     info!(%addr, api_base = %api_base, "gateway_listening");
     axum::serve(listener, app).await?;
     Ok(())
@@ -87,6 +115,8 @@ async fn healthz(State(state): State<AppState>) -> impl IntoResponse {
     Json(json!({
         "status": "ok",
         "service": "botchat-gateway",
+        "experimental": true,
+        "canonical_ws_endpoint": "ws(s)://<server-host>/ws (apps/server realtime)",
         "version": env!("CARGO_PKG_VERSION"),
         "api_base": state.api_base,
         "connections": online,
@@ -217,10 +247,10 @@ async fn handle_socket(socket: WebSocket, state: AppState, initial_token: Option
                 handle_message_send(&state, &tx, &token, &user_id, &value, reply_to).await;
             }
             "message.read" => {
-                handle_message_read(&state, &user_id, &value, reply_to).await;
+                handle_message_read(&state, &token, &user_id, &value, reply_to).await;
             }
             "typing.start" | "typing.stop" => {
-                forward_typing(&state, &user_id, &value, event_type);
+                forward_typing(&state, &token, &user_id, &value, event_type).await;
             }
             other => {
                 let _ = tx.send(error_frame(
@@ -402,6 +432,7 @@ async fn handle_message_send(
 
 async fn handle_message_read(
     state: &AppState,
+    token: &str,
     user_id: &str,
     value: &Value,
     reply_to: Option<&str>,
@@ -417,9 +448,34 @@ async fn handle_message_read(
     if conversation_id.is_empty() {
         return;
     }
-    let payload = json!({ "seq": last_read_seq });
-    // 已读游标由 REST 落库（复用 conversations 模块的只前进逻辑）
-    let _ = payload;
+
+    // 已读游标必须由 REST 落库（复用 conversations 模块的「只前进」逻辑）
+    let persisted = state
+        .http
+        .post(format!(
+            "{}/api/v1/conversations/{conversation_id}/read",
+            state.api_base
+        ))
+        .bearer_auth(token)
+        .json(&json!({ "seq": last_read_seq }))
+        .send()
+        .await;
+    match persisted {
+        Ok(response) if response.status().is_success() => {}
+        Ok(response) => {
+            warn!(
+                %conversation_id,
+                status = %response.status(),
+                "read_cursor_persist_failed"
+            );
+            return;
+        }
+        Err(err) => {
+            warn!(%conversation_id, error = %err, "read_cursor_persist_failed");
+            return;
+        }
+    }
+
     let receipt = envelope(
         "receipt.read",
         reply_to,
@@ -429,39 +485,43 @@ async fn handle_message_read(
             "last_read_seq": last_read_seq,
         }),
     );
-    // 广播范围：本用户的其他端（简化：全部在线用户里除自己）
-    let targets: Vec<String> = state
-        .conns
-        .lock()
+    // 广播范围：会话内其他成员（不能全服广播，避免跨会话泄露）
+    let members = fetch_members(state, token, conversation_id)
         .await
-        .keys()
-        .filter(|id| id.as_str() != user_id)
-        .cloned()
-        .collect();
-    let _ = broadcast(&state.conns, &targets, receipt, None).await;
+        .unwrap_or_else(|_| vec![user_id.to_string()]);
+    let targets: Vec<String> = members.into_iter().filter(|id| id != user_id).collect();
+    let _ = broadcast(&state.conns, &targets, receipt, Some(user_id)).await;
 }
 
-fn forward_typing(state: &AppState, user_id: &str, value: &Value, event_type: &str) {
-    let user_id = user_id.to_string();
+async fn forward_typing(
+    state: &AppState,
+    token: &str,
+    user_id: &str,
+    value: &Value,
+    event_type: &str,
+) {
     let conversation_id = value
         .pointer("/data/conversation_id")
         .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_string();
+        .unwrap_or_default();
+    if conversation_id.is_empty() {
+        return;
+    }
     let payload = envelope(
         "typing",
         None,
         json!({
             "conversation_id": conversation_id,
-            "user_id": user_id.clone(),
+            "user_id": user_id,
             "state": if event_type == "typing.start" { "start" } else { "stop" },
         }),
     );
-    let conns = state.conns.clone();
-    tokio::spawn(async move {
-        let targets: Vec<String> = conns.lock().await.keys().cloned().collect();
-        let _ = broadcast(&conns, &targets, payload, Some(&user_id)).await;
-    });
+    // 只发给会话内其他成员（不能全服广播）
+    let members = fetch_members(state, token, conversation_id)
+        .await
+        .unwrap_or_else(|_| vec![user_id.to_string()]);
+    let targets: Vec<String> = members.into_iter().filter(|id| id != user_id).collect();
+    let _ = broadcast(&state.conns, &targets, payload, Some(user_id)).await;
 }
 
 async fn fetch_members(

@@ -124,7 +124,7 @@ chore(ci): 增加 contracts 漂移检查
 | `server` | PR / push | `ruff check` + `ruff format --check` + `mypy` + `pytest`（unit/integration）+ Alembic 真实 PG 迁移检查 | ✅ |
 | `web` | PR / push | `eslint` + `tsc --noEmit` + `vitest` + `vite build` | ✅ |
 | `contracts` | PR / push | 重新导出契约 + 重新生成客户端 → 逐字节比对 | ✅ |
-| `gateway-check` | PR / push | `cargo fmt --check` + `cargo check --locked`（`apps/gateway`，Windows） | ✅ |
+| `gateway-check` | PR / push | `cargo fmt --check` + `cargo check --locked`（`apps/gateway`，Windows；实验性原型，不参与发布） | ✅ |
 | `smoke` | PR / push | 启动 SQLite 服务端 → `scripts/smoke.mjs` 端到端冒烟 | ✅ |
 | `desktop-check` | push main / 手动 | Tauri 壳 `cargo check`（Windows，PR 跳过以节省时间） | 告警 |
 
@@ -135,7 +135,7 @@ pnpm lint          # eslint + ruff
 pnpm typecheck     # tsc + mypy
 pnpm test          # vitest + pytest
 pnpm contracts     # 导出 + 生成（提交前必跑）
-pnpm gateway:check # apps/gateway 的 cargo check
+pnpm gateway:check # apps/gateway 的 cargo fmt/check（实验性原型；运行需 BOTCHAT_GATEWAY_EXPERIMENTAL=1）
 pnpm smoke         # 服务端启动后的端到端冒烟
 pnpm verify        # 上面全部串起来（PR 前自检）
 ```

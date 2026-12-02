@@ -71,7 +71,7 @@
   - [x] M1-RT-3 `typing.start/stop` 分支：限流（默认 ≥1s）、仅投递给会话其他成员、不落库
   - [x] M1-RT-4 统一错误事件与错误码（非成员 `FORBIDDEN`、会话不存在 `NOT_FOUND`、频率限制 `RATE_LIMITED`；`ai.cancel` 仍返回 `NOT_IMPLEMENTED`，属 M2）
   - [x] M1-RT-5 更新 `contracts/ws-events.v1.json` 与生成类型；补 WS 集成测试
-  - [ ] M1-RT-6 收敛 WS 入口：明确 `apps/gateway`（实验性 Rust 网关）与 `apps/server/realtime` 的关系，避免同时对外暴露两套 `/ws`
+  - [x] M1-RT-6 收敛 WS 入口：明确 `apps/gateway`（实验性 Rust 网关）与 `apps/server/realtime` 的关系，避免同时对外暴露两套 `/ws`
 - **验收**：在线成员实时收到消息；非成员被拒绝；未知事件返回明确错误码。
 - **实现说明**：
   - 广播走**领域事件**：messages 入库后发布 `message.created` / `message.read`，
@@ -83,7 +83,10 @@
   - 幂等回执：`MessageService.send` 返回 `SendOutcome(message, duplicate)`，
     重复 `client_msg_id` 时回执 `duplicate=true`，且不重复广播；
   - 领域事件载荷补齐 `sender_display_name` / `sender_avatar_url` / `recipient_ids`，
-    让 realtime 在事件回调里**不需要再查库**（避免在已提交事务的回调里嵌套事务）。
+    让 realtime 在事件回调里**不需要再查库**（避免在已提交事务的回调里嵌套事务）；
+  - **WS 入口收敛（ADR-0005）**：正式唯一入口为 `apps/server` 的 `/ws`；`apps/gateway` 改为实验性原型，
+    必须 `BOTCHAT_GATEWAY_EXPERIMENTAL=1` 显式 opt-in、默认绑定 `127.0.0.1`、不参与发布/默认部署，
+    禁止与正式入口同时对外暴露；新增架构守卫测试 `tests/architecture/test_ws_entrypoint.py` 防回归。
 
 ### M1-SYNC · sync 增量同步模块（✅ 已完成）
 

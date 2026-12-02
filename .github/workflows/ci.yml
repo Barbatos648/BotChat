@@ -134,7 +134,7 @@ jobs:
         working-directory: apps/desktop/src-tauri
 
   gateway-check:
-    name: Gateway (Rust)
+    name: Gateway (Rust · 实验性编译检查)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
